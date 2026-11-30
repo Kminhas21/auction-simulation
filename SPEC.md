@@ -192,9 +192,12 @@ Reference point (not a test): for general MHR distributions the DRA can fail whe
 
 ## 8. Repo layout
 
+Package lives at the repo root (no nested `dra-sim/` folder). Build test-first in this order, one GitHub issue per step: (1) `pyproject.toml` + config → (2) auction + revenue test → (3) shill + n=1 / Example 4.1 / Theorem 4.1 tests → (4) participation + MC cross-check → (5) sweeps, pilot, timing gate → (6) F1, F2, F4 → (7) deadline + F3 → (8) Phase 3 F6 → (9) Phase 2 F5 → (10) large-n F7.
+
 ```
-dra-sim/
-  SPEC.md  CONTEXT.md  README.md
+auction-simulation/
+  SPEC.md  CONTEXT.md  GLOSSARY.md  README.md  pyproject.toml
+  docs/adr/  docs/report.md   # report.md = final write-up, exported to PDF
   dra_sim/
     config.py         # dataclass of all parameters + phase flags
     auction.py        # vectorized outcome of a batch of auctions (given bids, failures, shill)

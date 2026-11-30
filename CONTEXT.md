@@ -60,6 +60,10 @@ Canonical terms live in `GLOSSARY.md` (deposit, forfeit, non-reveal = reveal fai
 | Censor = auctioneer, acting after seeing reveal contents | Worst case: reveals sit in a public mempool |
 | Auctioneer knows n, p, v̂ (not values) when picking s | Strongest blind attacker; keeps C* conservative |
 | See `docs/adr/0001-burn-forfeited-deposits.md` | Why burn, not pay-to-winner |
+| Final write-up = `docs/report.md` (Problem → Model → Results → Limitations → LLM disclosure → References), exported to PDF | Kabir prefers documentation over a LaTeX paper; one artifact is both docs and deliverable. Syllabus format rules override if any |
+| Talk (12/04) extends `Kabir_Project_Proposal.pptx` (~14 slides, F1 as headline) | Reuses existing slides + talk-track notes |
+| Agent implements one module at a time; Kabir reviews each before the next; `/rederive` before the talk | Course Gen-AI policy: Kabir must explain every line without AI |
+| Build order = SPEC §8; one GitHub issue per step | Correctness tests before figures; F1 done by step 6 |
 | NumPy + SciPy + Matplotlib + pytest via `uv`; CSV results; closed-form u(v) | Small, explainable stack; per-cell work is ~10 ms so no Numba/joblib; DES not needed when p(T) is a formula |
 
 ## 6. Teacher feedback being addressed
