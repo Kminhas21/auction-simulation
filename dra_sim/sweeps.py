@@ -5,7 +5,12 @@ shill), then ask whether any blind shill bid would profit given those joiners.
 A cell is in the safe window when it is both deterred and participation_ok.
 """
 
+import csv
+import os
 import time
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from pathlib import Path
 
 from dra_sim.participation import participation
 from dra_sim.shill import shill_check
@@ -57,3 +62,35 @@ def summarize(rows):
         if p_max[n] is None and windows[(n, p)]["empty"]:
             p_max[n] = p
     return windows, p_max
+
+
+def _run(cell, config):
+    return run_cell(*cell, config)
+
+
+def sweep(config, n_values=None, out_dir="results", workers=None):
+    """Run every (n, p, C) cell, in parallel processes, and write two CSVs:
+    phase1.csv (results; identical for the same seed) and timing.csv (wall
+    time per cell, which varies run to run, so it is kept separate)."""
+    n_values = config.n_values if n_values is None else n_values
+    cells = [(n, p, C) for n in n_values for p in config.p_grid for C in config.C_grid]
+    workers = workers or max(1, (os.cpu_count() or 2) - 8)  # leave cores for the laptop
+    if workers == 1:
+        rows = [_run(cell, config) for cell in cells]
+    else:
+        with ProcessPoolExecutor(workers) as pool:
+            rows = list(pool.map(partial(_run, config=config), cells, chunksize=8))
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    timing = [{"n": r["n"], "p": r["p"], "C": r["C"], "runtime_s": r.pop("runtime_s")} for r in rows]
+    _write(out / "phase1.csv", rows)
+    _write(out / "timing.csv", timing)
+    return rows
+
+
+def _write(path, rows):
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)

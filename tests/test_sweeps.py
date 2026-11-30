@@ -1,7 +1,7 @@
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.sweeps import run_cell, summarize
+from dra_sim.sweeps import run_cell, summarize, sweep
 
 
 def test_reserve_sized_deposit_without_failures_is_deterred_and_keeps_everyone():
@@ -38,3 +38,19 @@ def test_never_deterred_cell_has_no_floor_and_an_empty_window():
     windows, p_max = summarize([row(2, 0.2, 0.0, False, True), row(2, 0.2, 1.0, False, True)])
     assert windows[(2, 0.2)] == {"C_star": None, "C_max": 1.0, "empty": True}
     assert p_max == {2: 0.2}
+
+
+TINY = Config(trials=2_000, p_grid=(0.0, 0.1), C_grid=(0.0, 0.5, 1.0))
+COLUMNS = (
+    "n,p,C,cutoff,mean_joiners,revenue,revenue_se,best_s,max_shill_profit,deterred,participation_ok"
+)
+
+
+def test_sweep_writes_deterministic_csv_and_separate_timing(tmp_path):
+    first = sweep(TINY, n_values=(2,), out_dir=tmp_path / "a", workers=1)
+    second = sweep(TINY, n_values=(2,), out_dir=tmp_path / "b", workers=2)
+    a = (tmp_path / "a" / "phase1.csv").read_text()
+    assert a.splitlines()[0] == COLUMNS and len(a.splitlines()) == 1 + 2 * 3
+    assert a == (tmp_path / "b" / "phase1.csv").read_text()  # same seed, any worker count
+    assert (tmp_path / "a" / "timing.csv").read_text().startswith("n,p,C,runtime_s")
+    assert len(first) == len(second) == 6
