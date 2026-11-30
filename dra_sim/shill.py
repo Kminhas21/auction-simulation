@@ -14,9 +14,22 @@ Failed honest reveals forfeit deposits that are burned, so they never reach
 the auctioneer.
 """
 
+from typing import NamedTuple
+
 import numpy as np
 
-from dra_sim.auction import top_two
+from dra_sim.auction import revenue, top_two
+from dra_sim.cell import draw
+
+S_GRID = np.round(np.arange(0, 1.0 + 1e-9, 0.005), 6)  # shill bids tried (SPEC §3)
+
+
+class ShillResult(NamedTuple):
+    profit: np.ndarray   # mean shill profit for each s in S_GRID
+    se: np.ndarray       # its standard error
+    best_s: float
+    max_profit: float
+    deterred: bool
 
 
 def shill_payoff(bids, revealed, s, C, r):
@@ -28,3 +41,23 @@ def shill_payoff(bids, revealed, s, C, r):
     sweet = sale & (s >= np.maximum(b2, r)) & (s <= b1)
     overshoot = sale & (s > b1)
     return np.where(sweet, s, np.where(overshoot, np.maximum(price0 - C, 0.0), price0))
+
+
+def shill_check(n, p, C, config, cutoff=None):
+    """Best shill at one cell, given who joins (values >= cutoff; default r).
+
+    Profit at s = mean(payoff with shill at s - honest revenue), same auctions
+    for every s. The cell is deterred when no s earns a profit that is
+    statistically above zero (profit <= 2 standard errors): Monte Carlo noise
+    alone must not count as a profitable shill.
+    """
+    cutoff = config.r if cutoff is None else cutoff
+    values, fail_draws = draw(n, config)
+    revealed = (fail_draws >= p) & (values >= cutoff)
+    gain = shill_payoff(values, revealed, S_GRID[:, None], C, config.r) - revenue(
+        values, revealed, config.r
+    )
+    profit = gain.mean(axis=1)
+    se = gain.std(axis=1, ddof=1) / np.sqrt(gain.shape[1])
+    best = int(np.argmax(profit))
+    return ShillResult(profit, se, S_GRID[best], profit[best], bool(np.all(profit <= 2 * se)))

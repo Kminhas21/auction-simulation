@@ -1,7 +1,15 @@
 import numpy as np
 import pytest
 
-from dra_sim.shill import shill_payoff
+from dra_sim.config import Config
+from dra_sim.shill import shill_check, shill_payoff
+
+BIG = Config(trials=100_000)
+
+
+def deterrence_threshold(n, p, config):
+    """Smallest grid deposit at which the cell is deterred."""
+    return next(C for C in config.C_grid if shill_check(n, p, C, config).deterred)
 
 BIDS = np.array([[0.9, 0.7]])
 BOTH = np.array([[True, True]])
@@ -37,3 +45,20 @@ def test_ferreira_weinberg_example_4_1_shill_does_not_pay():
     revealed = np.array([[True], [True]])
     honest = 1.0  # bidder always pays the reserve
     assert shill_payoff(bids, revealed, 2.0, 1.0, r=1.0).mean() - honest <= 0
+
+
+def test_zero_deposit_lets_a_shill_profit():
+    result = shill_check(n=2, p=0.0, C=0.0, config=Config())
+    assert not result.deterred and result.max_profit > 0
+
+
+def test_single_bidder_threshold_is_the_reserve():
+    # SPEC §7 check 2: profit = (s - 0.5)(1 - s - min(C, 0.5)) => C* = 0.5 exactly
+    # one grid step (+ float slack); the 2-s.e. rule measures 0.48 at 100k-400k trials
+    assert deterrence_threshold(1, 0.0, BIG) == pytest.approx(0.5, abs=0.02 + 1e-9)
+
+
+@pytest.mark.parametrize("n", [2, 3, 5])
+def test_theorem_4_1_reserve_sized_deposit_deters(n):
+    # Ferreira & Weinberg Thm 4.1: deposit = reserve deters for MHR values at p = 0
+    assert deterrence_threshold(n, 0.0, BIG) <= 0.5 + 0.02
