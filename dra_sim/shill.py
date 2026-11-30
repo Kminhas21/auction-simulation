@@ -22,6 +22,7 @@ from dra_sim.auction import revenue, top_two
 from dra_sim.cell import draw
 
 S_GRID = np.round(np.arange(0, 1.0 + 1e-9, 0.005), 6)  # shill bids tried (SPEC §3)
+CHUNK = 10_000  # auctions processed at once in shill_check (memory bound)
 
 
 class ShillResult(NamedTuple):
@@ -54,10 +55,16 @@ def shill_check(n, p, C, config, cutoff=None):
     cutoff = config.r if cutoff is None else cutoff
     values, fail_draws = draw(n, config)
     revealed = (fail_draws >= p) & (values >= cutoff)
-    gain = shill_payoff(values, revealed, S_GRID[:, None], C, config.r) - revenue(
-        values, revealed, config.r
-    )
-    profit = gain.mean(axis=1)
-    se = gain.std(axis=1, ddof=1) / np.sqrt(gain.shape[1])
+    # Sum gains in chunks of auctions so memory stays ~(201 x CHUNK) per call.
+    total = np.zeros(len(S_GRID))
+    total_sq = np.zeros(len(S_GRID))
+    for start in range(0, len(values), CHUNK):
+        v, rev = values[start : start + CHUNK], revealed[start : start + CHUNK]
+        gain = shill_payoff(v, rev, S_GRID[:, None], C, config.r) - revenue(v, rev, config.r)
+        total += gain.sum(axis=1)
+        total_sq += (gain**2).sum(axis=1)
+    T = len(values)
+    profit = total / T
+    se = np.sqrt(np.maximum(total_sq - T * profit**2, 0) / (T - 1) / T)
     best = int(np.argmax(profit))
     return ShillResult(profit, se, S_GRID[best], profit[best], bool(np.all(profit <= 2 * se)))
