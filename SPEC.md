@@ -78,14 +78,14 @@ u(v) depends on how many rivals join, which depends on everyone's u(v). Solve fo
 
 For a fixed participation profile, C* = smallest C such that max_s profit(s, C) ≤ 0, over an s-grid (step 0.005). Because participation depends on C, evaluate **per grid cell (p, C)**:
 
-- `deterred(p, C)` = [max_s profit(s, C | participation at (p, C)) ≤ 0]
+- `deterred(p, C)` = [for every s, profit(s, C | participation at (p, C)) ≤ 2 s.e.] — no shill earns a profit statistically above zero. A strict "≤ 0" never deters in simulation: at C ≥ 0.5 the true best profit sits just below 0 (≈ −3e-5) while noise is ≈ 1e-4. Cost: C* is biased down by about one grid step (n = 1 measures 0.48 vs exact 0.5 at 100k–400k trials). Report this in the paper/report.
 - C*(p) = smallest grid C with deterred = True.
 
 ### 2.6 Participation criterion C_max(p)
 
 `participation_ok(p, C)` = expected revenue at (p, C) ≥ (1 − ε) · R(p, 0), where R(p, 0) = expected revenue at the **same p** with C = 0 and no shill, ε = 0.10 (configurable). Benchmarking at the same p isolates the harm the deposit causes; benchmarking at p = 0 would close the window from reveal failures alone (n = 2, C = 0 already drops below 90% of R(0, 0) near p ≈ 0.11). Also log the cutoff v̂ and mean number of joiners.
 C_max(p) = largest grid C with participation_ok = True.
-Decided: revenue criterion is the default; the cutoff criterion (v̂ ≤ r + δ) stays behind a config flag as a robustness check.
+Decided: revenue criterion is the default; the cutoff criterion (v̂ ≤ r + δ, δ = 0.05) stays behind a config flag as a robustness check.
 
 ### 2.7 Main result
 
