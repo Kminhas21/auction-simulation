@@ -15,14 +15,24 @@ def monte_carlo_surplus(v, n, p, cutoff, r, trials=400_000, seed=1):
     rng = np.random.default_rng(seed)
     rivals = rng.random((trials, n - 1))
     shows = (rivals >= cutoff) & (rng.random((trials, n - 1)) >= p)
-    best_rival = np.where(shows, rivals, -np.inf).max(axis=1)
+    best_rival = np.where(shows, rivals, -np.inf).max(axis=1, initial=-np.inf)
     wins = (v >= r) & (v > best_rival)
     gain = np.where(wins, v - np.maximum(best_rival, r), 0.0)
     return gain.mean(), gain.std(ddof=1) / np.sqrt(trials)
 
 
 @pytest.mark.parametrize(
-    "v, n, p, cutoff", [(0.8, 3, 0.2, 0.6), (0.95, 5, 0.1, 0.55), (0.7, 2, 0.4, 0.5)]
+    "v, n, p, cutoff",
+    [
+        (0.8, 3, 0.2, 0.6),    # above the cutoff
+        (0.95, 5, 0.1, 0.55),
+        (0.7, 2, 0.4, 0.5),    # cutoff = reserve
+        (0.6, 3, 0.2, 0.8),    # flat region: own value below the rivals' cutoff
+        (0.9, 4, 1.0, 0.6),    # every rival reveal fails
+        (0.7, 1, 0.3, 0.5),    # no rivals at all
+        (0.4, 3, 0.2, 0.5),    # below the reserve: surplus 0
+        (0.9, 3, 0.2, 0.3),    # cutoff below reserve is treated as the reserve
+    ],
 )
 def test_closed_form_surplus_matches_monte_carlo(v, n, p, cutoff):
     mc, se = monte_carlo_surplus(v, n, p, cutoff, r=0.5)
@@ -70,9 +80,11 @@ def test_high_value_bidders_still_join_when_rivals_vanish():
     assert 0.9 < result.cutoff < 1.0 and not result.ok
 
 
-def test_revenue_and_joiners_never_rise_with_deposit():
-    # SPEC §7 check 4 (common random numbers make this exact, not just within noise)
-    cells = [participation(n=3, p=0.1, C=C, config=Config()) for C in Config().C_grid]
+@pytest.mark.parametrize("n, p", [(2, 0.05), (3, 0.1), (5, 0.3), (2, 0.5)])
+def test_revenue_and_joiners_never_rise_with_deposit(n, p):
+    # SPEC §7 check 4 (common random numbers make this exact, not just within noise);
+    # (2, 0.5) reaches the point where nobody joins.
+    cells = [participation(n=n, p=p, C=C, config=Config()) for C in Config().C_grid]
     revenues = [c.revenue for c in cells]
     joiners = [c.mean_joiners for c in cells]
     assert revenues == sorted(revenues, reverse=True)
