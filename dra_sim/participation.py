@@ -14,6 +14,8 @@ value is above x, so it fails to beat x with chance
 and with n - 1 independent rivals the chance of winning at x is G(x)^(n - 1).
 """
 
+from scipy.optimize import brentq
+
 
 def expected_surplus(v, n, p, cutoff, r):
     """u(v): exact integral of G(x)^(n-1) from r to v (0 if v <= r)."""
@@ -29,3 +31,25 @@ def expected_surplus(v, n, p, cutoff, r):
     # above the cutoff G is linear in x with slope (1 - p)
     rise = (1 - (1 - p) * (1 - v)) ** (m + 1) - g_flat ** (m + 1)
     return flat + rise / ((m + 1) * (1 - p))
+
+
+def solve_cutoff(n, p, C, config):
+    """Symmetric equilibrium cutoff v_hat: bidders with value >= v_hat join.
+
+    u(v) depends on how many rivals join, which depends on everyone's u(v).
+    In equilibrium the bidder sitting exactly at the cutoff just breaks even
+    when every rival uses that same cutoff:
+        (1 - p) * u(v_hat; rivals' cutoff = v_hat) = p * C.
+    The left side rises with v_hat (a higher own value and fewer rivals), so
+    there is exactly one solution. (Iterating "guess a cutoff, re-solve"
+    oscillates instead: fewer rivals pushes the next guess back down.)
+    Returns 1.0 when nobody gains enough to join.
+    """
+    r = config.r
+    if p == 0 or C == 0:  # nothing can be forfeited, so everyone above r joins
+        return r
+
+    def break_even(c):
+        return (1 - p) * expected_surplus(c, n, p, c, r) - p * C
+
+    return 1.0 if break_even(1.0) < 0 else brentq(break_even, r, 1.0, xtol=1e-9)
