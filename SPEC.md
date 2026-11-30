@@ -86,6 +86,14 @@ For a fixed participation profile, C* = smallest C such that max_s profit(s, C) 
 C_max(p) = largest grid C with participation_ok = True.
 Decided: revenue criterion is the default; the cutoff criterion (v̂ ≤ r + δ, δ = 0.05) stays behind a config flag as a robustness check.
 
+### 2.6b Participation timing (ADR-0002)
+
+Config flag `participation_timing`:
+- `interim` (default, §2.4): join iff (1 − p)·u(v) ≥ p·C after seeing v.
+- `ex_ante`: decide before seeing v; everyone joins iff (1 − p)·E[u(V)] ≥ p·C with all rivals joining, else nobody does. E[u(V)] = ∫_r^1 u(v) dv for V ~ U[0, 1].
+
+Pilot finding (interim): for p > 0 and C > 0 the free-reserve shill at s = v̂ earns (v̂ − r)·P(exactly one revealed joiner) > 0, so no deposit deters; the strict window is empty for all p > 0. Report this closed form as the headline and show F1 under ex-ante participation.
+
 ### 2.7 Main result
 
 Safe window at p = {C : deterred and participation_ok}. p_max = smallest p where the window is empty.

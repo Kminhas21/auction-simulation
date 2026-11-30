@@ -33,6 +33,14 @@ _Avoid_: participant (ambiguous with the auctioneer)
 **Cutoff (v̂)**:
 The value above which bidders choose to join.
 
+**Interim participation**:
+Each bidder decides whether to join after learning their own value, so low-value bidders drop out first.
+_Avoid_: value-based entry
+
+**Ex-ante participation**:
+Bidders decide whether to join before learning their value (e.g. by joining a platform), so either everyone joins or nobody does.
+_Avoid_: up-front entry, membership
+
 ## Deposit
 
 **Deposit (C)**:
@@ -82,6 +90,13 @@ A shill landing between the top two revealed real bids (and above the reserve), 
 
 **Overshoot**:
 A shill landing above the top revealed real bid, forcing the auctioneer to conceal it (forfeit) or reveal it (no sale).
+
+**Value gap**:
+The range of values [r, v̂) in which no joiner's bid can lie under interim participation.
+
+**Free-reserve shill**:
+A shill placed at the cutoff v̂ under interim participation: it never overshoots, so it is never concealed and acts as a risk-free reserve price that no deposit deters.
+_Avoid_: safe shill, gap shill
 
 **Credible**:
 An auction is credible when no cheating the bidders cannot detect earns the auctioneer more than running it honestly.

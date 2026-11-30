@@ -48,7 +48,7 @@ Canonical terms live in `GLOSSARY.md` (deposit, forfeit, non-reveal = reveal fai
 | Reserve fixed at 0.5 | Myerson-optimal for U[0,1]; re-optimizing as bidders drop out is out of scope (mention as limitation) |
 | One shill, never fails | Matches the DRA threat model; auctioneer controls its own reveal |
 | p constant, independent of value | Baseline; value-dependent p (high-value bidders buy reliability) = paper discussion only |
-| Interim participation (decide after seeing v) | Realistic; produces a value cutoff |
+| Interim participation (decide after seeing v) **and** ex-ante participation as a second setting (ADR-0002) | Pilot (11/30): interim + p > 0 opens a value gap [r, v̂) and a free-reserve shill at v̂ beats every deposit ⇒ strict window empty for all p > 0 (headline). Ex-ante has no gap and restores the floor/ceiling window |
 | Bidders assume no shill when deterred | A rational auctioneer doesn't shill when C ≥ C* |
 | Participation criterion = revenue ≥ 90% of revenue at the **same p** with C = 0 | Isolates deposit-caused dropout; a p = 0 benchmark would close the window from reveal failures alone (~p = 0.11 at n = 2). Cutoff criterion kept behind a flag as robustness check |
 | Public bulletin board; one shill committed blind | Matches Chitra, Ferreira & Kulkarni (AFT 2024) public-broadcast DRA; rules out per-bidder tailored fakes of Ferreira & Weinberg §4 |
