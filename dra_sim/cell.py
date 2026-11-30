@@ -2,7 +2,7 @@
 
 Rule in plain English: each of n bidders has a value drawn from U[0, 1] and
 bids it. Each reveal fails independently with probability p (the deposit is
-burned and the bid does not count). Revenue follows the auction rule.
+forfeited, i.e. burned, and the bid does not count). Revenue follows the auction rule.
 
 Common random numbers: values and a "failure draw" U per bidder come from the
 same seed for every cell, and a reveal fails iff U < p. So two cells that

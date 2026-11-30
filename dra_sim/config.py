@@ -15,7 +15,8 @@ def _grid(stop, step):
 @dataclass(frozen=True)
 class Config:
     r: float = 0.5           # reserve price (Myerson-optimal for U[0,1])
-    lam: float = 1.0         # reveal delay ~ Exp(lam), so p(T) = exp(-lam * T)
+    lam: float = 1.0         # reveal delay ~ Exp(lam), so p(T) = exp(-lam * T); T is
+                             # not stored: the deadline ticket converts between T and p
     rho: float = 0.01        # cost per unit time of a locked deposit
     eps: float = 0.10        # participation_ok: revenue >= (1 - eps) * R(p, C=0)
     seed: int = 2026         # common random numbers across all grid cells

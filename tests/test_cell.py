@@ -1,13 +1,16 @@
+import pytest
+
 from dra_sim.cell import simulate_revenue
 from dra_sim.config import Config
 
 BIG = Config(trials=100_000)
 
 
-def test_revenue_at_zero_failure_matches_closed_form():
-    # SPEC §7 check 1: 2n(1 - r^(n+1))/(n+1) - (1 - r^n) = 5/12 for n = 2, r = 0.5
-    mean, se = simulate_revenue(n=2, p=0.0, config=BIG)
-    assert abs(mean - 5 / 12) < 0.005
+# SPEC §7 check 1: 2n(1 - r^(n+1))/(n+1) - (1 - r^n) with r = 0.5, worked by hand
+@pytest.mark.parametrize("n, expected", [(2, 5 / 12), (3, 0.53125), (5, 0.671875)])
+def test_revenue_at_zero_failure_matches_closed_form(n, expected):
+    mean, se = simulate_revenue(n=n, p=0.0, config=BIG)
+    assert abs(mean - expected) < 0.005
 
 
 def test_revenue_with_reveal_failures_matches_hand_worked_value():
@@ -19,6 +22,7 @@ def test_revenue_with_reveal_failures_matches_hand_worked_value():
 
 def test_same_seed_gives_identical_result():
     assert simulate_revenue(3, 0.2, Config()) == simulate_revenue(3, 0.2, Config())
+    assert simulate_revenue(3, 0.2, Config()) != simulate_revenue(3, 0.2, Config(seed=7))
 
 
 def test_common_random_numbers_make_revenue_fall_with_failure_rate():
