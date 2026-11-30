@@ -1,7 +1,7 @@
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.sweeps import run_cell
+from dra_sim.sweeps import run_cell, summarize
 
 
 def test_reserve_sized_deposit_without_failures_is_deterred_and_keeps_everyone():
@@ -13,3 +13,28 @@ def test_reserve_sized_deposit_without_failures_is_deterred_and_keeps_everyone()
 def test_no_deposit_invites_a_shill():
     row = run_cell(n=2, p=0.0, C=0.0, config=Config())
     assert not row["deterred"] and row["max_shill_profit"] > 0 and 0.5 < row["best_s"] < 1
+
+
+def row(n, p, C, deterred, ok):
+    return {"n": n, "p": p, "C": C, "deterred": deterred, "participation_ok": ok}
+
+
+def test_summary_finds_window_edges_and_breaking_point():
+    rows = [
+        # p = 0: deterred from C = 0.5, everyone fine -> window [0.5, 1.0]
+        row(2, 0.0, 0.0, False, True), row(2, 0.0, 0.5, True, True), row(2, 0.0, 1.0, True, True),
+        # p = 0.1: deterred from 0.5 but only C = 0 keeps participation -> empty
+        row(2, 0.1, 0.0, False, True), row(2, 0.1, 0.5, True, False), row(2, 0.1, 1.0, True, False),
+        # n = 3 never closes
+        row(3, 0.0, 0.0, False, True), row(3, 0.0, 0.5, True, True),
+    ]
+    windows, p_max = summarize(rows)
+    assert windows[(2, 0.0)] == {"C_star": 0.5, "C_max": 1.0, "empty": False}
+    assert windows[(2, 0.1)] == {"C_star": 0.5, "C_max": 0.0, "empty": True}
+    assert p_max == {2: 0.1, 3: None}
+
+
+def test_never_deterred_cell_has_no_floor_and_an_empty_window():
+    windows, p_max = summarize([row(2, 0.2, 0.0, False, True), row(2, 0.2, 1.0, False, True)])
+    assert windows[(2, 0.2)] == {"C_star": None, "C_max": 1.0, "empty": True}
+    assert p_max == {2: 0.2}

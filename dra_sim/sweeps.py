@@ -30,3 +30,30 @@ def run_cell(n, p, C, config):
         "participation_ok": joiners.ok,
         "runtime_s": time.perf_counter() - start,
     }
+
+
+def summarize(rows):
+    """Safe window per (n, p) and breaking point p_max per n (SPEC §2.7).
+
+    C_star = smallest deposit that is deterred; C_max = largest deposit with
+    participation_ok (None if there is none). The window is empty when no
+    deposit is both; p_max is the smallest p with an empty window.
+    """
+    cells = {}
+    for r in rows:
+        cells.setdefault((r["n"], r["p"]), []).append(r)
+    windows = {}
+    for key, group in cells.items():
+        deterred = [r["C"] for r in group if r["deterred"]]
+        ok = [r["C"] for r in group if r["participation_ok"]]
+        windows[key] = {
+            "C_star": min(deterred, default=None),
+            "C_max": max(ok, default=None),
+            "empty": not any(r["deterred"] and r["participation_ok"] for r in group),
+        }
+    p_max = {}
+    for n, p in sorted(windows):
+        p_max.setdefault(n, None)
+        if p_max[n] is None and windows[(n, p)]["empty"]:
+            p_max[n] = p
+    return windows, p_max
