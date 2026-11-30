@@ -33,6 +33,7 @@ def expected_surplus(v, n, p, cutoff, r):
     """u(v): exact integral of G(x)^(n-1) from r to v (0 if v <= r)."""
     if v <= r:
         return 0.0
+    cutoff = max(cutoff, r)  # nobody below the reserve can win, so joining there changes nothing
     m = n - 1
     g_flat = 1 - (1 - p) * (1 - cutoff)  # G is constant below the cutoff
     flat = (min(v, cutoff) - r) * g_flat**m if cutoff > r else 0.0
