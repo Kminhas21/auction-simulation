@@ -1,0 +1,12 @@
+[project]
+name = "dra-sim"
+version = "0.1.0"
+description = "Deposit sizing in the Deferred Revelation Auction when honest reveals can fail"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "matplotlib"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]  # run from repo root; no build/install step needed
