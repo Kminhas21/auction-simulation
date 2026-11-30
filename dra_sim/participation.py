@@ -14,7 +14,19 @@ value is above x, so it fails to beat x with chance
 and with n - 1 independent rivals the chance of winning at x is G(x)^(n - 1).
 """
 
+from typing import NamedTuple
+
 from scipy.optimize import brentq
+
+from dra_sim.cell import simulate_revenue
+
+
+class Participation(NamedTuple):
+    cutoff: float        # v_hat
+    mean_joiners: float  # expected number of bidders who join: n * (1 - v_hat)
+    revenue: float
+    revenue_se: float
+    ok: bool             # participation_ok
 
 
 def expected_surplus(v, n, p, cutoff, r):
@@ -53,3 +65,21 @@ def solve_cutoff(n, p, C, config):
         return (1 - p) * expected_surplus(c, n, p, c, r) - p * C
 
     return 1.0 if break_even(1.0) < 0 else brentq(break_even, r, 1.0, xtol=1e-9)
+
+
+def participation(n, p, C, config):
+    """Who joins at (p, C), the revenue that follows, and participation_ok.
+
+    participation_ok (SPEC §2.6): revenue stays within eps of the revenue at the
+    same p with no deposit, so it measures only the harm the deposit causes
+    (reveal failures alone already cost revenue). The "cutoff" rule instead
+    asks that only bidders below r + delta drop out.
+    """
+    cutoff = solve_cutoff(n, p, C, config)
+    rev, se = simulate_revenue(n, p, config, cutoff)
+    if config.participation_rule == "cutoff":
+        ok = cutoff <= config.r + config.delta
+    else:
+        benchmark, _ = simulate_revenue(n, p, config)
+        ok = rev >= (1 - config.eps) * benchmark
+    return Participation(cutoff, n * (1 - cutoff), rev, se, bool(ok))

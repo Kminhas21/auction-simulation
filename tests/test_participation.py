@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.participation import expected_surplus, solve_cutoff
+from dra_sim.participation import expected_surplus, participation, solve_cutoff
 
 
 def test_surplus_without_failures_matches_hand_integral():
@@ -49,3 +49,37 @@ def test_interior_cutoff_balances_gain_against_forfeit(n, p, C):
     assert 0.5 < v_hat < 1
     gain = (1 - p) * expected_surplus(v_hat, n=n, p=p, cutoff=v_hat, r=0.5)
     assert gain == pytest.approx(p * C, abs=1e-3)
+
+
+def test_benchmark_is_same_failure_rate_without_deposit():
+    # At p = 0.3, failures alone cost far more than 10% of p = 0 revenue, but
+    # with no deposit nobody drops out, so participation is fine.
+    assert participation(n=2, p=0.3, C=0.0, config=Config()).ok
+
+
+def test_huge_deposit_at_high_failure_rate_fails_participation():
+    # p = 0.5, C = 1: expected forfeit 0.5 beats any gain (1 - p) * u(1) <= 0.25
+    result = participation(n=2, p=0.5, C=1.0, config=Config())
+    assert result.cutoff == 1.0 and result.mean_joiners == 0 and not result.ok
+
+
+def test_high_value_bidders_still_join_when_rivals_vanish():
+    # p = 0.3, C = 1: a value-1 bidder facing almost no rivals gains 0.7 * 0.5 = 0.35
+    # > forfeit 0.3, so a few join, but far too few for participation_ok.
+    result = participation(n=2, p=0.3, C=1.0, config=Config())
+    assert 0.9 < result.cutoff < 1.0 and not result.ok
+
+
+def test_revenue_and_joiners_never_rise_with_deposit():
+    # SPEC §7 check 4 (common random numbers make this exact, not just within noise)
+    cells = [participation(n=3, p=0.1, C=C, config=Config()) for C in Config().C_grid]
+    revenues = [c.revenue for c in cells]
+    joiners = [c.mean_joiners for c in cells]
+    assert revenues == sorted(revenues, reverse=True)
+    assert joiners == sorted(joiners, reverse=True)
+
+
+def test_cutoff_criterion_behind_flag():
+    cfg = Config(participation_rule="cutoff")  # ok iff v_hat <= r + 0.05
+    assert participation(n=2, p=0.0, C=0.5, config=cfg).ok          # v_hat = r
+    assert not participation(n=2, p=0.3, C=1.0, config=cfg).ok      # v_hat = 1

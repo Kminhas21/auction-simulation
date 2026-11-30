@@ -22,8 +22,9 @@ def draw(n, config):
     return values, fail_draws
 
 
-def simulate_revenue(n, p, config):
-    """Mean revenue and its standard error at failure rate p."""
+def simulate_revenue(n, p, config, cutoff=0.0):
+    """Mean revenue and its standard error at failure rate p, when only
+    bidders with value >= cutoff join (default: everyone)."""
     values, fail_draws = draw(n, config)
-    rev = revenue(values, fail_draws >= p, config.r)
+    rev = revenue(values, (fail_draws >= p) & (values >= cutoff), config.r)
     return rev.mean(), rev.std(ddof=1) / np.sqrt(len(rev))

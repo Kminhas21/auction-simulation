@@ -19,6 +19,8 @@ class Config:
                              # not stored: the deadline ticket converts between T and p
     rho: float = 0.01        # cost per unit time of a locked deposit
     eps: float = 0.10        # participation_ok: revenue >= (1 - eps) * R(p, C=0)
+    participation_rule: str = "revenue"  # or "cutoff": ok iff v_hat <= r + delta
+    delta: float = 0.05
     seed: int = 2026         # common random numbers across all grid cells
     trials: int = 20_000     # auctions per cell (pilot; final runs use 100_000)
     n_values: tuple = (2, 3, 5)
