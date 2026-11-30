@@ -15,7 +15,7 @@ Simulate the Deferred Revelation Auction (DRA) when **honest bidders' reveals ca
 
 as a function of the failure probability **p**. Show the window shrinks as p grows and closes at **p_max**.
 
-Phase 1 is mandatory. Phases 2–3 and the bidder-count sweep are gated (decided later).
+Phases 1–3 are committed scope (in that order). The bidder-count sweep is pre-approved if the §6 pilot estimates < 30 min total.
 
 ---
 
@@ -43,7 +43,7 @@ Units: values, prices, and deposits share one unit (fraction of max value).
    u(v) = expected auction surplus of a *revealed* bidder with value v given who else joins (§2.4).
 2. **Commit.** Joiners commit to bid = v_i (truthful) and post C. The auctioneer may commit one shill bid s ∈ [0, 1] (posting C), **before seeing any real bid**. All commitments sit on a **public bulletin board** (as in Chitra, Ferreira & Kulkarni 2024), so every bidder sees the same commitments and the auctioneer cannot tailor fakes per bidder (the stronger attacker of Ferreira & Weinberg 2020 §4 is out of scope).
 3. **Reveal.** Each honest joiner's reveal fails independently w.p. p → deposit **burned**, bid excluded. The shill never fails (the auctioneer controls its own message).
-4. **Shill decision.** After seeing all revealed real bids, the auctioneer reveals or hides the shill, whichever pays more (§2.3).
+4. **Shill decision.** After seeing all revealed real bids, the auctioneer reveals or conceals the shill, whichever pays more (§2.3). When choosing s it knows n, p, and the bidders' cutoff v̂, but not their values (strongest blind attacker).
 5. **Outcome.** Among revealed bids (real + shill if revealed): highest bid ≥ r wins and pays max(second-highest revealed bid, r). If the highest revealed bid is the shill → **no sale, revenue 0**. Unrevealed deposits are burned (never paid to the auctioneer in Phase 1).
 
 ### 2.3 Shill decision rule (per auction)
@@ -121,25 +121,29 @@ Stack: Python 3.11+ managed with `uv` (`pyproject.toml`), NumPy (shill profit as
 - The shill's deposit does **not** pay the lock-up cost ρCT (simplification; ρ-scale effect).
 - Paper discussion (no code): settings where long T fails — perishable goods (blockspace ~12 s, GPU slots, ad auctions), heavy-tailed or adversarial delays where p(T) does not → 0.
 
-### Bidder-count sweep (GATED — decide after pilot timing)
+### Bidder-count sweep (PRE-APPROVED if pilot estimate < 30 min total)
 
-Repeat Figure 1 for n ∈ {10, 20, 50}. Only run if §6 estimate says it fits. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)?
+Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)?
 
-### Phase 2 — auctioneer-controlled delays (OPTIONAL)
+### Phase 2 — auctioneer-controlled delays (COMMITTED, after Phase 1)
 
-- Auctioneer can drop any honest reveal after seeing all reveals.
-- Two deposit regimes: **burned** vs **paid to auctioneer**.
+- Censor = the auctioneer (on a chain: it is, or bribes, the block producer). It can censor any honest reveal **after seeing its contents** (public mempool; worst case).
+- Three forfeit regimes behind one flag `forfeit_to = burn | auctioneer | winner`:
+  - **burn** (main design, ADR-0001).
+  - **auctioneer**: forfeits paid to the auctioneer.
+  - **winner** (the papers' rule): forfeits paid to the winner; if there is no sale, forfeits are burned.
 - Expected claims to verify by case analysis + simulation:
-  - Burned: dropping a real reveal never raises single-auction revenue (removing a bid weakly lowers max(b2, r) or removes the winner).
-  - Paid to auctioneer: censor every revealed bidder below the top two → revenue unchanged, +C per victim; also the shill's hide becomes free. ⇒ not credible for any C.
-  - Indirect effect under burning: bidders face effective p' = p + (censorship rate) → participation drops.
-- Output Table 5 (auctioneer payoff by strategy × regime). SimPy optional for a realistic message timeline.
-- Cite Chitra, Ferreira & Kulkarni (AFT 2024) — check overlap before claiming novelty.
+  - Burn: censoring a real reveal never raises single-auction revenue (removing a bid weakly lowers max(b2, r) or removes the winner).
+  - Auctioneer: censor every revealed bidder below the top two → revenue unchanged, +C per victim; concealing the shill becomes free ⇒ not credible for any C.
+  - Winner: a revealed shill above all real bids wins and collects k·C from the k failed honest joiners ⇒ shill payoff in the overshoot case becomes max(price0 − C, k·C) and in the no-real-bid-≥-r case k·C; larger C makes this worse. With censorship, the auctioneer can censor everyone and collect every deposit. Honest winners also collect k·C, raising u(v).
+  - Indirect effect under burn: bidders face effective p' = p + (censorship rate) → participation drops.
+- Output F5 (auctioneer payoff by strategy × regime). Reuse Phase 1 code; no SimPy.
+- Overlap checked: Chitra, Ferreira & Kulkarni (AFT 2024) assume censorship away and only use pay-to-winner.
 
-### Phase 3 — uncertain p (OPTIONAL)
+### Phase 3 — uncertain p (COMMITTED, no new simulation)
 
 - p known only to lie in [p_lo, p_hi] (default [0.02, 0.10]; sweep width).
-- Robust window: C ≥ max_{p ∈ [p_lo, p_hi]} C*(p) and participation_ok at p_hi.
+- Robust window: C ≥ max_{p ∈ [p_lo, p_hi]} C*(p) and participation_ok at p_hi — computed from the Phase 1 CSV rows, no new simulation.
 - Figure 6: known-p window vs robust window. Adaptive learning of p = future work only (do not build).
 
 ---
@@ -164,7 +168,7 @@ All results → `results/*.csv` (one row per cell: n, p, C, T, v̂, mean joiners
 
 1. Run Phase 1 at n ∈ {2, 3, 5}, 20k trials, full p × C grid. Log wall time per cell to `results/timing.csv`.
 2. Fit time ≈ a · n · trials · |s-grid| per cell; print an estimate for n ∈ {10, 20, 50} at 100k trials.
-3. **Stop and report the estimate to Kabir.** Do not launch large-n runs without his go-ahead.
+3. If the estimate is < 30 min total, run the large-n sweep and report it; otherwise **stop and report the estimate to Kabir** and wait for his go-ahead.
 
 ---
 

@@ -56,7 +56,10 @@ Canonical terms live in `GLOSSARY.md` (deposit, forfeit, non-reveal = reveal fai
 | Forfeits burned, not paid to the winner as in both papers | Pay-to-winner lets a revealed winning shill collect crashed bidders' deposits (k·C) when p > 0; compared in Phase 2 |
 | Pay-to-winner regime and multiple shills = later steps | Kabir's call: Phase 2 comparison / future work. 1-shill C* is a lower bound (more shills can mimic one), so reported window and p_max are optimistic |
 | Exponential delays, λ = 1 | Gives p(T) = e^(−λT) and closed-form T* = ln(λ/ρ)/λ |
-| Phase 1 mandatory; Phases 2, 3 optional; large-n sweep gated on pilot timing | Solo, ~6 days to presentation |
+| Phases 1–3 committed; large-n sweep auto-runs if pilot estimate < 30 min | Phase 3 is free from Phase 1 data; Phase 2 is the most novel part (answers teacher Q3; Chitra et al. assume censorship away) |
+| Censor = auctioneer, acting after seeing reveal contents | Worst case: reveals sit in a public mempool |
+| Auctioneer knows n, p, v̂ (not values) when picking s | Strongest blind attacker; keeps C* conservative |
+| See `docs/adr/0001-burn-forfeited-deposits.md` | Why burn, not pay-to-winner |
 | NumPy + SciPy + Matplotlib + pytest via `uv`; CSV results; closed-form u(v) | Small, explainable stack; per-cell work is ~10 ms so no Numba/joblib; DES not needed when p(T) is a formula |
 
 ## 6. Teacher feedback being addressed
@@ -81,7 +84,7 @@ Prof. Ferreira asked for deeper analysis/extensions:
 
 ## 8. Working rules for the agent
 
-- Follow SPEC.md phase order; stop at the §6 timing gate and report before large-n runs.
+- Follow SPEC.md phase order; at the §6 timing gate, run large-n only if the estimate is < 30 min, else stop and report.
 - Make every acceptance check in SPEC §7 pass before generating figures.
 - Keep results reproducible (fixed seed, common random numbers, Parquet outputs, figures only from Parquet).
 - Comment each module with the plain-English rule it implements (Kabir must explain it in his presentation).
