@@ -9,11 +9,12 @@ import csv
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 from dra_sim.participation import participation
-from dra_sim.shill import shill_check
+from dra_sim.shill import S_GRID, shill_check
 
 
 def run_cell(n, p, C, config):
@@ -94,3 +95,32 @@ def _write(path, rows):
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+F2_CASES = [(p, C) for p in (0.0, 0.1) for C in (0.1, 0.3, 0.5)]  # SPEC §5 figure F2
+
+
+def shill_curves(config, n, out_dir="results"):
+    """Shill profit for every s at the F2 cells, written to f2_curves.csv."""
+    rows = []
+    for p, C in F2_CASES:
+        cutoff = participation(n, p, C, config).cutoff
+        result = shill_check(n, p, C, config, cutoff=cutoff)
+        rows += [{"n": n, "p": p, "C": C, "s": float(s), "profit": float(pr), "se": float(se)}
+                 for s, pr, se in zip(S_GRID, result.profit, result.se)]
+    _write(Path(out_dir) / "f2_curves.csv", rows)
+    return rows
+
+
+def estimate_large_n(config, n_values=(10, 20, 50), final_trials=100_000, workers=None):
+    """Time a few real cells per large n at the final trial count and scale up
+    to the full p x C grid (SPEC §6). Returns total minutes per n."""
+    workers = workers or max(1, (os.cpu_count() or 2) - 8)
+    final = replace(config, trials=final_trials)
+    cells = len(config.p_grid) * len(config.C_grid)
+    minutes = {}
+    for n in n_values:
+        rows = [run_cell(n, p, C, final) for p, C in ((0.05, 0.3), (0.2, 0.6), (0.4, 0.9))]
+        per_cell = sum(r["runtime_s"] for r in rows) / len(rows)
+        minutes[n] = per_cell * cells / workers / 60
+    return minutes
