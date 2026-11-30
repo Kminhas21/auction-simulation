@@ -53,9 +53,9 @@ Let b1 ≥ b2 be the top two revealed **real** bids (missing → −∞), price0
 | Case | Auctioneer payoff (revenue − own burned deposit) |
 |---|---|
 | no shill | price0 (0 if no sale) |
-| s < b1 and s ≥ max(b2, r) — sweet spot | reveal → winner pays s; payoff s |
+| s ≤ b1 and s ≥ max(b2, r) — sweet spot (a tie goes to the real bidder, as in Ferreira & Weinberg Ex. 4.1) | reveal → winner pays s; payoff s |
 | s < max(b2, r) or s < r | reveal → no effect; payoff price0 |
-| s ≥ b1, b1 ≥ r | best of: hide → price0 − C; reveal → 0 (no sale, deposit returned). Payoff = max(price0 − C, 0) |
+| s > b1, b1 ≥ r | best of: hide → price0 − C; reveal → 0 (no sale, deposit returned). Payoff = max(price0 − C, 0) |
 | no real bid ≥ r | reveal (nothing to lose); payoff 0 |
 
 Shill profit at (s, C) = E[payoff with shill at s] − E[payoff with no shill].
@@ -65,12 +65,11 @@ Note: the loss in the overshoot case is min(C, price0) — a deposit larger than
 
 u(v) depends on how many rivals join, which depends on everyone's u(v). Solve for a symmetric cutoff v̂ (join iff v ≥ v̂; always v̂ ≥ r):
 
-1. Start v̂₀ = r.
-2. Given v̂_k, compute u(v) in closed form via the payoff identity (utility = integral of win probability):
-   u(v) = ∫_r^v G(x)^(n−1) dx, where G(x) = 1 − (1 − p)(1 − max(x, v̂_k)) is the chance one rival does not show a revealed bid above x.
+1. u(v; c) in closed form via the payoff identity (utility = integral of win probability), when rivals join iff value ≥ c:
+   u(v; c) = ∫_r^v G(x)^(n−1) dx, where G(x) = 1 − (1 − p)(1 − max(x, c)) is the chance one rival does not show a revealed bid above x.
    A Monte Carlo estimate of u(v) is kept as a test only (§7).
-3. v̂_{k+1} = smallest v with (1 − p)·u(v) ≥ p·C (SciPy `brentq`).
-4. Stop when |v̂_{k+1} − v̂_k| < 1e-3 or after 50 iterations (log a warning if not converged).
+2. Equilibrium: the bidder exactly at the cutoff breaks even when every rival uses the same cutoff: (1 − p)·u(v̂; v̂) = p·C. The left side rises in v̂, so there is one root (SciPy `brentq` on [r, 1]); if even v̂ = 1 cannot break even, nobody joins (v̂ = 1).
+3. Why not iterate "guess v̂, re-solve": it oscillates (fewer rivals raises u, pushing the next guess back down) and failed to converge in ~half the grid cells when tried.
 
 **Shill assumption inside participation:** participation is always computed assuming **no shill**; deterrence (§2.5) is then checked against that participation. Self-consistent: if the cell is deterred, no shill is the right belief; if not, the cell is outside the safe window anyway. (Only F4's revenue numbers in undeterred cells are "what-if bidders trusted" values — label them so.)
 
