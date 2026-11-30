@@ -41,7 +41,7 @@ Units: values, prices, and deposits share one unit (fraction of max value).
 1. **Participation.** Each honest bidder, knowing v_i, joins iff
    `(1 − p) · u(v_i) ≥ p · C` (Phase 1 baseline; the deadline variant in §4.2 adds `+ ρ·C·T` to the right side).
    u(v) = expected auction surplus of a *revealed* bidder with value v given who else joins (§2.4).
-2. **Commit.** Joiners commit to bid = v_i (truthful) and post C. The auctioneer may commit one shill bid s ∈ [0, 1] (posting C), **before seeing any real bid**.
+2. **Commit.** Joiners commit to bid = v_i (truthful) and post C. The auctioneer may commit one shill bid s ∈ [0, 1] (posting C), **before seeing any real bid**. All commitments sit on a **public bulletin board** (as in Chitra, Ferreira & Kulkarni 2024), so every bidder sees the same commitments and the auctioneer cannot tailor fakes per bidder (the stronger attacker of Ferreira & Weinberg 2020 §4 is out of scope).
 3. **Reveal.** Each honest joiner's reveal fails independently w.p. p → deposit **burned**, bid excluded. The shill never fails (the auctioneer controls its own message).
 4. **Shill decision.** After seeing all revealed real bids, the auctioneer reveals or hides the shill, whichever pays more (§2.3).
 5. **Outcome.** Among revealed bids (real + shill if revealed): highest bid ≥ r wins and pays max(second-highest revealed bid, r). If the highest revealed bid is the shill → **no sale, revenue 0**. Unrevealed deposits are burned (never paid to the auctioneer in Phase 1).
@@ -66,11 +66,13 @@ Note: the loss in the overshoot case is min(C, price0) — a deposit larger than
 u(v) depends on how many rivals join, which depends on everyone's u(v). Solve for a symmetric cutoff v̂ (join iff v ≥ v̂; always v̂ ≥ r):
 
 1. Start v̂₀ = r.
-2. Given v̂_k, estimate u(v) on a value grid by Monte Carlo (rivals join iff value ≥ v̂_k, each fails w.p. p).
-3. v̂_{k+1} = smallest v with (1 − p)·u(v) ≥ p·C (SciPy `brentq` on the interpolated u, or grid search).
+2. Given v̂_k, compute u(v) in closed form via the payoff identity (utility = integral of win probability):
+   u(v) = ∫_r^v G(x)^(n−1) dx, where G(x) = 1 − (1 − p)(1 − max(x, v̂_k)) is the chance one rival does not show a revealed bid above x.
+   A Monte Carlo estimate of u(v) is kept as a test only (§7).
+3. v̂_{k+1} = smallest v with (1 − p)·u(v) ≥ p·C (SciPy `brentq`).
 4. Stop when |v̂_{k+1} − v̂_k| < 1e-3 or after 50 iterations (log a warning if not converged).
 
-**Shill assumption inside participation:** if the cell is deterred (C ≥ C*), bidders assume no shill. If not deterred, compute u(v) with the auctioneer's best shill s* present (nested; acceptable to iterate jointly).
+**Shill assumption inside participation:** participation is always computed assuming **no shill**; deterrence (§2.5) is then checked against that participation. Self-consistent: if the cell is deterred, no shill is the right belief; if not, the cell is outside the safe window anyway. (Only F4's revenue numbers in undeterred cells are "what-if bidders trusted" values — label them so.)
 
 ### 2.5 Deterrence threshold C*(p)
 
@@ -81,9 +83,9 @@ For a fixed participation profile, C* = smallest C such that max_s profit(s, C) 
 
 ### 2.6 Participation criterion C_max(p)
 
-`participation_ok(p, C)` = expected revenue at (p, C) ≥ (1 − ε) · R₀, where R₀ = expected revenue at p = 0 with no shill (closed form in §7), ε = 0.10 (configurable). Also log the cutoff v̂ and mean number of joiners.
+`participation_ok(p, C)` = expected revenue at (p, C) ≥ (1 − ε) · R(p, 0), where R(p, 0) = expected revenue at the **same p** with C = 0 and no shill, ε = 0.10 (configurable). Benchmarking at the same p isolates the harm the deposit causes; benchmarking at p = 0 would close the window from reveal failures alone (n = 2, C = 0 already drops below 90% of R(0, 0) near p ≈ 0.11). Also log the cutoff v̂ and mean number of joiners.
 C_max(p) = largest grid C with participation_ok = True.
-**Open decision for Kabir:** keep the revenue criterion, or switch to a cutoff criterion (v̂ ≤ r + δ). Implement both behind a config flag; default = revenue.
+Decided: revenue criterion is the default; the cutoff criterion (v̂ ≤ r + δ) stays behind a config flag as a robustness check.
 
 ### 2.7 Main result
 
@@ -101,7 +103,7 @@ Safe window at p = {C : deterred and participation_ok}. p_max = smallest p where
 | v (for u(v)) | 0.5 → 1.0 step 0.01 |
 | trials per cell | 20,000 pilot; 100,000 final |
 
-Stack: Python 3.11+, NumPy (vectorized batches of auctions), Numba (`@njit(parallel=True)` for the s-loop / participation loop), joblib (one process per (n, p) row), SciPy, pandas + Parquet, Matplotlib, tqdm, pytest. No SimPy in Phase 1.
+Stack: Python 3.11+ managed with `uv` (`pyproject.toml`), NumPy (shill profit as an (s-grid × trials) broadcast), SciPy (`brentq`, `quad`), Matplotlib, pytest. Results as CSV. No Numba, joblib, pandas/Parquet, or SimPy unless the §6 pilot shows a real need (stdlib `concurrent.futures` first).
 
 ---
 
@@ -115,6 +117,8 @@ Stack: Python 3.11+, NumPy (vectorized batches of auctions), Numba (`@njit(paral
 - Per-bidder expected cost K(T) = p(T)·C + ρ·C·T with p(T) = e^(−λT).
 - Closed form T* = ln(λ/ρ)/λ (valid when λ > ρ; else T* = 0). Verify numerically against the argmin of K on a T-grid.
 - Re-run the window with participation `(1 − p(T))·u(v) ≥ p(T)·C + ρ·C·T` over T ∈ [0, 10] to show window size vs T.
+- Report **both** the closed-form T* (minimizes bidder cost K) and the numeric T_window (maximizes window width from the T-sweep). They can differ because longer T also raises u(v); any gap is a finding.
+- The shill's deposit does **not** pay the lock-up cost ρCT (simplification; ρ-scale effect).
 - Paper discussion (no code): settings where long T fails — perishable goods (blockspace ~12 s, GPU slots, ad auctions), heavy-tailed or adversarial delays where p(T) does not → 0.
 
 ### Bidder-count sweep (GATED — decide after pilot timing)
@@ -142,7 +146,7 @@ Repeat Figure 1 for n ∈ {10, 20, 50}. Only run if §6 estimate says it fits. Q
 
 ## 5. Outputs
 
-All results → `results/*.parquet` (one row per cell: n, p, C, T, v̂, mean joiners, revenue, best s, max shill profit, deterred, participation_ok, runtime_s). Figures → `figures/*.pdf` + `.png`, generated only from Parquet (no re-simulation in plotting code).
+All results → `results/*.csv` (one row per cell: n, p, C, T, v̂, mean joiners, revenue, best s, max shill profit, deterred, participation_ok, runtime_s). Figures → `figures/*.pdf` + `.png`, generated only from the CSVs (no re-simulation in plotting code).
 
 | # | Figure | Phase |
 |---|---|---|
@@ -172,8 +176,11 @@ All results → `results/*.parquet` (one row per cell: n, p, C, T, v̂, mean joi
 3. **p = 0 participation.** Cutoff v̂ = r for every C (no deposit is ever lost).
 4. **Monotonicity.** Revenue and mean joiners non-increasing in C at fixed p > 0 (allow MC noise ≤ 2 s.e.).
 5. **Deadline.** Numeric argmin of K(T) matches ln(λ/ρ)/λ within grid step.
-6. **Determinism.** Same seed ⇒ identical Parquet output.
+6. **Determinism.** Same seed ⇒ identical CSV output.
 7. **Burn rule.** Auctioneer payoff never includes forfeited deposits in Phase 1.
+8. **Theorem 4.1 (Ferreira & Weinberg 2020).** p = 0, U[0,1], r = 0.5: simulated C* ≤ 0.5 (+ one grid step) for every n run.
+9. **Example 4.1 (Ferreira & Weinberg 2020).** One bidder, value uniform on {1, 2}, reserve 1, deposit 1: max shill profit ≤ 0 (shill at 2 earns +1 when v = 2, −1 net when v = 1).
+10. **Closed-form u(v).** Matches a Monte Carlo estimate within 2 s.e. on a few (p, v̂, n) points.
 
 Reference point (not a test): for general MHR distributions the DRA can fail when collateral < the largest monopoly reserve (Ganesh & Zhang 2025); our n = 1 check reproduces C* = r = 0.5. For n ≥ 2 expect C* ≤ 0.5.
 
@@ -190,8 +197,8 @@ dra-sim/
     shill.py          # payoff table §2.3, best-s search, deterred()
     participation.py  # u(v) estimation + fixed-point cutoff §2.4
     deadline.py       # p(T), K(T), T*
-    sweeps.py         # grid runners, joblib, timing log, Parquet writer
-    figures.py        # F1–F7 from Parquet only
+    sweeps.py         # grid runners, timing log, CSV writer
+    figures.py        # F1–F7 from CSV only
     run.py            # CLI: python -m dra_sim.run --phase 1 [--pilot] [--n 2 3 5]
   tests/              # §7 checks
   results/  figures/

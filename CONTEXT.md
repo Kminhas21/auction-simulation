@@ -12,22 +12,7 @@ The Deferred Revelation Auction (DRA) makes a second-price auction credible: bid
 
 ## 2. Vocabulary
 
-| Term | Meaning |
-|---|---|
-| Value v | What the item is worth to a bidder; private |
-| Bid | Submitted number; honest bidders bid v (DRA is strategyproof) |
-| b1, b2 | Highest / second-highest **revealed real** bids |
-| Reserve r | Seller's minimum price; no bid ≥ r ⇒ no sale |
-| Revenue | What the winner pays (not "price minus reserve") |
-| Shill bid s | Fake bid by the auctioneer under a fake identity; commits + posts a deposit like everyone |
-| Deposit / collateral C | Same amount for every committer; returned on reveal, **burned** on non-reveal |
-| C* | Smallest deposit that makes every shill bid unprofitable |
-| p | Probability an honest reveal fails |
-| T, λ | Reveal deadline; delays ~ Exp(λ) so p = e^(−λT) |
-| ρ | Cost per unit time of having the deposit locked |
-| u(v) | Expected auction surplus of a revealed bidder with value v (win prob × margin) — the *gain* side |
-| p·C | Expected deposit loss — the *cost* side |
-| Cutoff v̂ | Bidders with v ≥ v̂ join; found by fixed-point iteration |
+Canonical terms live in `GLOSSARY.md` (deposit, forfeit, non-reveal = reveal failure or conceal, shill, safe window, …). Use those words; "collateral" and "fine" only when quoting the papers. Symbols used in code: b1, b2 = top two revealed real bids; λ = delay rate so p = e^(−λT); ρ = cost per unit time of a locked deposit; u(v) = expected surplus of a revealed bidder (the gain side) vs p·C (the cost side).
 
 ## 3. Background chain (why the project exists)
 
@@ -65,10 +50,14 @@ The Deferred Revelation Auction (DRA) makes a second-price auction credible: bid
 | p constant, independent of value | Baseline; value-dependent p (high-value bidders buy reliability) = paper discussion only |
 | Interim participation (decide after seeing v) | Realistic; produces a value cutoff |
 | Bidders assume no shill when deterred | A rational auctioneer doesn't shill when C ≥ C* |
-| Participation criterion = revenue ≥ 90% of p = 0 benchmark | Concrete, seller-relevant; cutoff criterion kept behind a flag (open decision) |
+| Participation criterion = revenue ≥ 90% of revenue at the **same p** with C = 0 | Isolates deposit-caused dropout; a p = 0 benchmark would close the window from reveal failures alone (~p = 0.11 at n = 2). Cutoff criterion kept behind a flag as robustness check |
+| Public bulletin board; one shill committed blind | Matches Chitra, Ferreira & Kulkarni (AFT 2024) public-broadcast DRA; rules out per-bidder tailored fakes of Ferreira & Weinberg §4 |
+| Participation always computed assuming no shill | Undeterred cells are outside the window regardless; removes nested shill/participation loop |
+| Forfeits burned, not paid to the winner as in both papers | Pay-to-winner lets a revealed winning shill collect crashed bidders' deposits (k·C) when p > 0; compared in Phase 2 |
+| Pay-to-winner regime and multiple shills = later steps | Kabir's call: Phase 2 comparison / future work. 1-shill C* is a lower bound (more shills can mimic one), so reported window and p_max are optimistic |
 | Exponential delays, λ = 1 | Gives p(T) = e^(−λT) and closed-form T* = ln(λ/ρ)/λ |
 | Phase 1 mandatory; Phases 2, 3 optional; large-n sweep gated on pilot timing | Solo, ~6 days to presentation |
-| NumPy + Numba + joblib; SimPy only for Phase 2 | Monte Carlo is embarrassingly parallel; DES not needed when p(T) is a formula |
+| NumPy + SciPy + Matplotlib + pytest via `uv`; CSV results; closed-form u(v) | Small, explainable stack; per-cell work is ~10 ms so no Numba/joblib; DES not needed when p(T) is a formula |
 
 ## 6. Teacher feedback being addressed
 
@@ -82,7 +71,7 @@ Prof. Ferreira asked for deeper analysis/extensions:
 - Ferreira, M. V. X. & Weinberg, S. M. (2020). Credible, Truthful, and Two-Round (Optimal) Auctions via Cryptographic Commitments. ACM EC. https://arxiv.org/abs/2004.01598
 - Akbarpour, M. & Li, S. (2020). Credible Auctions: A Trilemma. Econometrica 88(2).
 - Essaidi, M., Ferreira, M. V. X. & Weinberg, S. M. (2022). Credible, Strategyproof, Optimal, and Bounded Expected-Round Single-Item Auctions for all Distributions. https://arxiv.org/abs/2205.14758
-- Chitra, T., Ferreira, M. V. X. & Kulkarni, K. (2024). Credible, Optimal Auctions via Public Broadcast. AFT 2024 (LIPIcs). — key for Phase 2; check overlap.
+- Chitra, T., Ferreira, M. V. X. & Kulkarni, K. (2024). Credible, Optimal Auctions via Public Broadcast. AFT 2024, LIPIcs 316, 19:1–19:16. https://arxiv.org/abs/2301.12532 — overlap checked 11/29: no reveal-failure model, no participation ceiling (their §7 names minimizing collateral as open), no deadline, censorship assumed away, only pay-to-winner. Verify theorem numbers against the LIPIcs PDF before citing.
 - Ganesh, A. & Zhang, Q. (2025). Truthful, Credible, and Optimal Auctions for Matroids via Blockchains and Commitments. https://arxiv.org/abs/2507.04592 — collateral lower bound (largest monopoly reserve).
 - Vickrey, W. (1961). Counterspeculation, Auctions, and Competitive Sealed Tenders. Journal of Finance.
 - Myerson, R. (1981). Optimal Auction Design. Mathematics of Operations Research.
