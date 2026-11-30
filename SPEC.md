@@ -1,0 +1,202 @@
+# SPEC — Crashed or Cheating? Deposit Sizing in Commit-Reveal Auctions
+
+Owner: Kabir Minhas (solo) · CS 6501 Economics of Distributed Systems, UVA, Fall 2026
+Deadlines: project presentation **Fri 12/04**, final paper **Fri 12/11** (≤ 10 pages + appendix)
+Read `CONTEXT.md` first for background, vocabulary, and why each decision below was made.
+
+---
+
+## 1. Goal
+
+Simulate the Deferred Revelation Auction (DRA) when **honest bidders' reveals can fail** (crash / late message) and find the range of deposits **C** that both
+
+1. **deter shills** — the auctioneer's fake bid is unprofitable, and
+2. **keep participation** — honest bidders still find joining worthwhile,
+
+as a function of the failure probability **p**. Show the window shrinks as p grows and closes at **p_max**.
+
+Phase 1 is mandatory. Phases 2–3 and the bidder-count sweep are gated (decided later).
+
+---
+
+## 2. Model (Phase 1)
+
+### 2.1 Primitives
+
+| Symbol | Meaning | Default |
+|---|---|---|
+| n | potential honest bidders | pilot: 2, 3, 5 (see §6 gate) |
+| v_i | private values, i.i.d. Uniform[0, 1] | — |
+| r | reserve price (fixed, not re-optimized) | 0.5 (Myerson-optimal for U[0,1]) |
+| C | deposit, same for every committer incl. the shill | sweep 0 → 1.0 |
+| p | P(an honest reveal fails), independent of value and of other bidders | sweep 0 → 0.5 |
+| T, λ | reveal deadline; delay ~ Exp(λ), so p(T) = e^(−λT) | λ = 1 |
+| ρ | per-unit-time cost of locked deposit | 0.01 (sweep 0.001–0.1) |
+| seed | RNG seed; use **common random numbers** across all grid cells | 2026 |
+
+Units: values, prices, and deposits share one unit (fraction of max value).
+
+### 2.2 Timeline of one auction
+
+1. **Participation.** Each honest bidder, knowing v_i, joins iff
+   `(1 − p) · u(v_i) ≥ p · C` (Phase 1 baseline; the deadline variant in §4.2 adds `+ ρ·C·T` to the right side).
+   u(v) = expected auction surplus of a *revealed* bidder with value v given who else joins (§2.4).
+2. **Commit.** Joiners commit to bid = v_i (truthful) and post C. The auctioneer may commit one shill bid s ∈ [0, 1] (posting C), **before seeing any real bid**.
+3. **Reveal.** Each honest joiner's reveal fails independently w.p. p → deposit **burned**, bid excluded. The shill never fails (the auctioneer controls its own message).
+4. **Shill decision.** After seeing all revealed real bids, the auctioneer reveals or hides the shill, whichever pays more (§2.3).
+5. **Outcome.** Among revealed bids (real + shill if revealed): highest bid ≥ r wins and pays max(second-highest revealed bid, r). If the highest revealed bid is the shill → **no sale, revenue 0**. Unrevealed deposits are burned (never paid to the auctioneer in Phase 1).
+
+### 2.3 Shill decision rule (per auction)
+
+Let b1 ≥ b2 be the top two revealed **real** bids (missing → −∞), price0 = max(b2, r) if b1 ≥ r else no sale.
+
+| Case | Auctioneer payoff (revenue − own burned deposit) |
+|---|---|
+| no shill | price0 (0 if no sale) |
+| s < b1 and s ≥ max(b2, r) — sweet spot | reveal → winner pays s; payoff s |
+| s < max(b2, r) or s < r | reveal → no effect; payoff price0 |
+| s ≥ b1, b1 ≥ r | best of: hide → price0 − C; reveal → 0 (no sale, deposit returned). Payoff = max(price0 − C, 0) |
+| no real bid ≥ r | reveal (nothing to lose); payoff 0 |
+
+Shill profit at (s, C) = E[payoff with shill at s] − E[payoff with no shill].
+Note: the loss in the overshoot case is min(C, price0) — a deposit larger than the price adds no extra deterrence. Report this in the paper.
+
+### 2.4 Participation equilibrium (fixed point)
+
+u(v) depends on how many rivals join, which depends on everyone's u(v). Solve for a symmetric cutoff v̂ (join iff v ≥ v̂; always v̂ ≥ r):
+
+1. Start v̂₀ = r.
+2. Given v̂_k, estimate u(v) on a value grid by Monte Carlo (rivals join iff value ≥ v̂_k, each fails w.p. p).
+3. v̂_{k+1} = smallest v with (1 − p)·u(v) ≥ p·C (SciPy `brentq` on the interpolated u, or grid search).
+4. Stop when |v̂_{k+1} − v̂_k| < 1e-3 or after 50 iterations (log a warning if not converged).
+
+**Shill assumption inside participation:** if the cell is deterred (C ≥ C*), bidders assume no shill. If not deterred, compute u(v) with the auctioneer's best shill s* present (nested; acceptable to iterate jointly).
+
+### 2.5 Deterrence threshold C*(p)
+
+For a fixed participation profile, C* = smallest C such that max_s profit(s, C) ≤ 0, over an s-grid (step 0.005). Because participation depends on C, evaluate **per grid cell (p, C)**:
+
+- `deterred(p, C)` = [max_s profit(s, C | participation at (p, C)) ≤ 0]
+- C*(p) = smallest grid C with deterred = True.
+
+### 2.6 Participation criterion C_max(p)
+
+`participation_ok(p, C)` = expected revenue at (p, C) ≥ (1 − ε) · R₀, where R₀ = expected revenue at p = 0 with no shill (closed form in §7), ε = 0.10 (configurable). Also log the cutoff v̂ and mean number of joiners.
+C_max(p) = largest grid C with participation_ok = True.
+**Open decision for Kabir:** keep the revenue criterion, or switch to a cutoff criterion (v̂ ≤ r + δ). Implement both behind a config flag; default = revenue.
+
+### 2.7 Main result
+
+Safe window at p = {C : deterred and participation_ok}. p_max = smallest p where the window is empty.
+
+---
+
+## 3. Grids & runtime
+
+| Parameter | Grid |
+|---|---|
+| p | 0, 0.01, …, 0.50 (51 values) |
+| C | 0, 0.02, …, 1.00 (51 values) |
+| s | 0, 0.005, …, 1.00 |
+| v (for u(v)) | 0.5 → 1.0 step 0.01 |
+| trials per cell | 20,000 pilot; 100,000 final |
+
+Stack: Python 3.11+, NumPy (vectorized batches of auctions), Numba (`@njit(parallel=True)` for the s-loop / participation loop), joblib (one process per (n, p) row), SciPy, pandas + Parquet, Matplotlib, tqdm, pytest. No SimPy in Phase 1.
+
+---
+
+## 4. Phases
+
+### Phase 1 — core window + deadline tradeoff (MUST, target done by Wed 12/02)
+
+4.1 Core: everything in §2 for n ∈ {2, 3, 5}.
+
+4.2 Deadline tradeoff:
+- Per-bidder expected cost K(T) = p(T)·C + ρ·C·T with p(T) = e^(−λT).
+- Closed form T* = ln(λ/ρ)/λ (valid when λ > ρ; else T* = 0). Verify numerically against the argmin of K on a T-grid.
+- Re-run the window with participation `(1 − p(T))·u(v) ≥ p(T)·C + ρ·C·T` over T ∈ [0, 10] to show window size vs T.
+- Paper discussion (no code): settings where long T fails — perishable goods (blockspace ~12 s, GPU slots, ad auctions), heavy-tailed or adversarial delays where p(T) does not → 0.
+
+### Bidder-count sweep (GATED — decide after pilot timing)
+
+Repeat Figure 1 for n ∈ {10, 20, 50}. Only run if §6 estimate says it fits. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)?
+
+### Phase 2 — auctioneer-controlled delays (OPTIONAL)
+
+- Auctioneer can drop any honest reveal after seeing all reveals.
+- Two deposit regimes: **burned** vs **paid to auctioneer**.
+- Expected claims to verify by case analysis + simulation:
+  - Burned: dropping a real reveal never raises single-auction revenue (removing a bid weakly lowers max(b2, r) or removes the winner).
+  - Paid to auctioneer: censor every revealed bidder below the top two → revenue unchanged, +C per victim; also the shill's hide becomes free. ⇒ not credible for any C.
+  - Indirect effect under burning: bidders face effective p' = p + (censorship rate) → participation drops.
+- Output Table 5 (auctioneer payoff by strategy × regime). SimPy optional for a realistic message timeline.
+- Cite Chitra, Ferreira & Kulkarni (AFT 2024) — check overlap before claiming novelty.
+
+### Phase 3 — uncertain p (OPTIONAL)
+
+- p known only to lie in [p_lo, p_hi] (default [0.02, 0.10]; sweep width).
+- Robust window: C ≥ max_{p ∈ [p_lo, p_hi]} C*(p) and participation_ok at p_hi.
+- Figure 6: known-p window vs robust window. Adaptive learning of p = future work only (do not build).
+
+---
+
+## 5. Outputs
+
+All results → `results/*.parquet` (one row per cell: n, p, C, T, v̂, mean joiners, revenue, best s, max shill profit, deterred, participation_ok, runtime_s). Figures → `figures/*.pdf` + `.png`, generated only from Parquet (no re-simulation in plotting code).
+
+| # | Figure | Phase |
+|---|---|---|
+| F1 | Safe window: C*(p) floor, C_max(p) ceiling, shaded region, p_max marked | 1 |
+| F2 | Shill profit vs s for C ∈ {0.1, 0.3, 0.5}, p ∈ {0, 0.1} | 1 |
+| F3 | Deadline cost K(T) with T* marked; inset/second panel: window size vs T | 1 |
+| F4 | Revenue and mean joiners vs C at p = 0.1 | 1 |
+| F5 | Censorship payoff table (burned vs paid) | 2 |
+| F6 | Robust vs known-p window | 3 |
+| F7 | F1 overlaid for each n | gated |
+
+---
+
+## 6. Pilot timing gate (before any large-n run)
+
+1. Run Phase 1 at n ∈ {2, 3, 5}, 20k trials, full p × C grid. Log wall time per cell to `results/timing.csv`.
+2. Fit time ≈ a · n · trials · |s-grid| per cell; print an estimate for n ∈ {10, 20, 50} at 100k trials.
+3. **Stop and report the estimate to Kabir.** Do not launch large-n runs without his go-ahead.
+
+---
+
+## 7. Acceptance checks (pytest, must pass before figures are trusted)
+
+1. **Revenue closed form.** p = 0, no shill, all v ≥ r join:
+   E[rev] = 2n(1 − r^(n+1))/(n + 1) − (1 − r^n). n = 2, r = 0.5 → 5/12 ≈ 0.4167. Simulation within ±0.005 at 100k trials.
+2. **Single bidder C\*.** n = 1, p = 0, r = 0.5: shill profit = (s − 0.5)(1 − s − min(C, 0.5)) for s > 0.5 ⇒ C* = 0.5 exactly. Simulated C* within one grid step.
+3. **p = 0 participation.** Cutoff v̂ = r for every C (no deposit is ever lost).
+4. **Monotonicity.** Revenue and mean joiners non-increasing in C at fixed p > 0 (allow MC noise ≤ 2 s.e.).
+5. **Deadline.** Numeric argmin of K(T) matches ln(λ/ρ)/λ within grid step.
+6. **Determinism.** Same seed ⇒ identical Parquet output.
+7. **Burn rule.** Auctioneer payoff never includes forfeited deposits in Phase 1.
+
+Reference point (not a test): for general MHR distributions the DRA can fail when collateral < the largest monopoly reserve (Ganesh & Zhang 2025); our n = 1 check reproduces C* = r = 0.5. For n ≥ 2 expect C* ≤ 0.5.
+
+---
+
+## 8. Repo layout
+
+```
+dra-sim/
+  SPEC.md  CONTEXT.md  README.md
+  dra_sim/
+    config.py         # dataclass of all parameters + phase flags
+    auction.py        # vectorized outcome of a batch of auctions (given bids, failures, shill)
+    shill.py          # payoff table §2.3, best-s search, deterred()
+    participation.py  # u(v) estimation + fixed-point cutoff §2.4
+    deadline.py       # p(T), K(T), T*
+    sweeps.py         # grid runners, joblib, timing log, Parquet writer
+    figures.py        # F1–F7 from Parquet only
+    run.py            # CLI: python -m dra_sim.run --phase 1 [--pilot] [--n 2 3 5]
+  tests/              # §7 checks
+  results/  figures/
+```
+
+## 9. Out of scope
+
+Re-optimizing the reserve, non-uniform value distributions, multiple shills, value-dependent p (paper discussion only), correlated failures (future work), adaptive learning of p, real networked implementation.

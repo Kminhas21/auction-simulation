@@ -1,0 +1,22 @@
+# Agent / housekeeping files (local only; public repo = docs .md + source)
+CLAUDE.md
+AGENTS.md
+docs/agents/
+HANDOFF*.md
+.claude/
+.scratch/
+graphify-out/
+
+# Copyrighted paper (cite it, don't redistribute)
+*.pdf
+
+# Generated outputs (reproducible from code)
+results/
+figures/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
