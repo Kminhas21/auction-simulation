@@ -17,6 +17,7 @@ from dataclasses import replace
 from dra_sim.cell import simulate_revenue
 from dra_sim.config import Config
 from dra_sim.deadline import deadline_sweep, optimal_deadline, window_width
+from dra_sim.robust import robust_breaking_point, robust_window
 from dra_sim.sweeps import estimate_large_n, shill_curves, summarize, sweep
 
 
@@ -61,6 +62,12 @@ def run_phase1(args):
                 if (n, p) in windows:
                     w = windows[(n, p)]
                     print(f"   p={p:<4} C*={w['C_star']}  C_max={w['C_max']}  empty={w['empty']}")
+        p_lo, p_hi = 0.02, 0.10  # SPEC Phase 3 default interval
+        for n in n_values:
+            robust = robust_window(rows, n, p_lo, p_hi)
+            span = f"C in [{robust[0]}, {robust[-1]}]" if robust else "empty"
+            print(f"   n={n}: robust window for p in [{p_lo}, {p_hi}]: {span}; "
+                  f"robust breaking point p_hi = {robust_breaking_point(rows, n, p_lo)}")
         deadline_rows = deadline_sweep(config, n_values, out_dir=out_dir)
         widths = window_width(deadline_rows, C_step=config.C_grid[1] - config.C_grid[0])
         print(f"   deadline: T* = {optimal_deadline(config):.2f} (minimizes bidder cost)")
