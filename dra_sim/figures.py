@@ -33,7 +33,6 @@ from dra_sim.sweeps import summarize  # noqa: E402
 SERIES = ["#257de0", "#f47230", "#00b894"]
 # Sequential blue ramp (dataviz reference palette), light -> dark as n grows.
 RAMP = ["#6aabf1", "#338ced", "#257de0", "#1b64be", "#1757ac", "#0e3d7e"]
-BASE_N = (2, 3, 5)  # F1, F3, F4, F6 show these; F7 shows every n run
 TEXT, MUTED, GRID = "#191919", "#666666", "#e5e5e5"
 plt.rcParams.update({
     "axes.edgecolor": MUTED, "axes.labelcolor": TEXT, "text.color": TEXT,
@@ -231,7 +230,8 @@ def f7_bidder_count(results_dir, out_dir, label):
         rows += _read(results_dir / "large_n" / "phase1.csv")
     windows, p_max = summarize(rows)
     ns = sorted({int(r["n"]) for r in rows})
-    assert len(ns) <= len(RAMP), "F7 has shades for six bidder counts"
+    if len(ns) > len(RAMP):
+        raise ValueError(f"F7 has shades for {len(RAMP)} bidder counts, got {ns}")
     fig, ax = plt.subplots(figsize=(6, 3.5), layout="constrained")
     nan = float("nan")
     for color, n in zip(RAMP[-len(ns):], ns):  # darkest shades, largest n darkest
@@ -239,7 +239,8 @@ def f7_bidder_count(results_dir, out_dir, label):
         for key, style in (("C_max", "-"), ("C_star", "--")):
             ys = [nan if windows[(n, p)][key] is None else windows[(n, p)][key] for p in ps]
             ax.plot(ps, ys, color=color, linestyle=style,
-                    label=f"n = {n} (p_max = {p_max[n]})" if key == "C_max" else None)
+                    label=f"n = {n} (p_max = {p_max[n] if p_max[n] is not None else 'never closes'})"
+                    if key == "C_max" else None)
     ax.plot([], [], color=MUTED, label="solid: ceiling C_max")
     ax.plot([], [], color=MUTED, linestyle="--", label="dashed: floor C*")
     ax.set(xlabel="reveal failure rate p", ylabel="deposit C")
@@ -251,8 +252,7 @@ def f7_bidder_count(results_dir, out_dir, label):
 
 def make_figures(results_dir, out_dir, label):
     results_dir, out_dir = Path(results_dir), Path(out_dir)
-    all_rows = _read(results_dir / "phase1.csv")
-    rows = [r for r in all_rows if int(r["n"]) in BASE_N]
+    rows = _read(results_dir / "phase1.csv")  # base n only; large n lives in large_n/
     f1_safe_window(rows, out_dir, label)
     f2_shill_curves(_read(results_dir / "f2_curves.csv"), out_dir, label)
     f3_deadline(_read(results_dir / "deadline_cost.csv"), _read(results_dir / "deadline.csv"),

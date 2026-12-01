@@ -12,6 +12,7 @@ report the safe window and the breaking point p_max per n.
 """
 
 import argparse
+import shutil
 import time
 from dataclasses import replace
 
@@ -61,6 +62,8 @@ def run_phase1(args):
     for timing in ("interim", "ex_ante"):
         config = replace(base, participation_timing=timing)
         out_dir = f"results/{timing}"
+        # a new base run invalidates any earlier large-n results (F7, p_max.csv)
+        shutil.rmtree(f"{out_dir}/large_n", ignore_errors=True)
         start = time.perf_counter()
         rows = sweep(config, n_values, out_dir=out_dir)
         shill_curves(config, n=2, out_dir=out_dir)

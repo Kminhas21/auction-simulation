@@ -13,7 +13,7 @@ def test_figures_are_drawn_from_csv_only(tmp_path):
     shill_curves(config, n=2, out_dir=results)
     deadline_sweep(config, out_dir=results, workers=1)
     make_figures(results, figures, label="interim")
-    for name in ("f1_interim", "f2_interim", "f3_interim", "f4_interim", "f6_interim"):
+    for name in ("f1_interim", "f2_interim", "f3_interim", "f4_interim", "f6_interim", "f7_interim"):
         for ext in ("pdf", "png"):
             assert (figures / f"{name}.{ext}").stat().st_size > 0
 
