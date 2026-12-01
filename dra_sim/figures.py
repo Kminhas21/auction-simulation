@@ -8,6 +8,8 @@ F2  shill profit vs shill bid s (n = 2) for a few deposits, at p = 0 and p = 0.1
 F3  deadline: bidder cost K(T)/C with its minimum T* marked; safe-window width
     vs T per n with the widest-window deadline T_window marked.
 F4  revenue and mean joiners vs deposit at p = 0.1 (two panels, never two y-axes).
+F6  robust window: p known only to lie in [0.02, p_hi]; known-p window at p_hi
+    (lines) vs deposits safe across the whole interval (shaded), per n.
 """
 
 import csv
@@ -19,6 +21,7 @@ matplotlib.use("Agg")  # files only, no window
 import matplotlib.pyplot as plt  # noqa: E402
 
 from dra_sim.deadline import window_width  # noqa: E402
+from dra_sim.robust import robust_window  # noqa: E402
 from dra_sim.sweeps import summarize  # noqa: E402
 
 # Categorical slots 1-3 of the validated reference palette (dataviz skill);
@@ -156,6 +159,30 @@ def f3_deadline(cost_rows, rows, out_dir, label):
     _save(fig, out_dir, f"f3_{label}")
 
 
+def f6_robust(rows, out_dir, label, p_lo=0.02):
+    windows, _ = summarize(rows)
+    ns = sorted({int(r["n"]) for r in rows})
+    fig, axes = plt.subplots(1, len(ns), figsize=(3.2 * len(ns), 3), sharey=True, squeeze=False,
+                             layout="constrained")
+    nan = float("nan")
+    for ax, n in zip(axes[0], ns):
+        p_his = sorted(p for (m, p) in windows if m == n and p >= p_lo - 1e-9)
+        robust = [robust_window(rows, n, p_lo, p_hi) for p_hi in p_his]
+        ax.fill_between(p_his, [min(c) if c else nan for c in robust],
+                        [max(c) if c else nan for c in robust], where=[bool(c) for c in robust],
+                        color=SERIES[2], alpha=0.35, linewidth=0,
+                        label=f"robust window (p anywhere in [{p_lo:g}, p_hi])")
+        for key, color, name in (("C_star", SERIES[0], "floor"), ("C_max", SERIES[1], "ceiling")):
+            ys = [nan if windows[(n, p)][key] is None else windows[(n, p)][key] for p in p_his]
+            ax.plot(p_his, ys, color=color, linestyle="--", label=f"known-p {name} at p_hi")
+        ax.set_title(f"n = {n}")
+        ax.set_xlabel("upper end of failure-rate interval p_hi")
+    axes[0][0].set_ylabel("deposit C")
+    _legend_below(fig, axes[0][0], ncol=3)
+    fig.suptitle(f"Robust vs known-p window ({label} participation)")
+    _save(fig, out_dir, f"f6_{label}")
+
+
 def make_figures(results_dir, out_dir, label):
     results_dir, out_dir = Path(results_dir), Path(out_dir)
     rows = _read(results_dir / "phase1.csv")
@@ -164,6 +191,7 @@ def make_figures(results_dir, out_dir, label):
     f3_deadline(_read(results_dir / "deadline_cost.csv"), _read(results_dir / "deadline.csv"),
                 out_dir, label)
     f4_revenue_and_joiners(rows, out_dir, label)
+    f6_robust(rows, out_dir, label)
 
 
 if __name__ == "__main__":
