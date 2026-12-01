@@ -10,6 +10,8 @@ F3  deadline: bidder cost K(T)/C with its minimum T* marked; safe-window width
 F4  revenue and mean joiners vs deposit at p = 0.1 (two panels, never two y-axes).
 F5  auctioneer payoff vs deposit per forfeit regime (burn / auctioneer /
     winner) for four strategies: honest, shill, censor, shill + censor.
+F7  safe window for every bidder count run (n = 2..50) overlaid: does the
+    window widen or shrink as n grows?
 F6  robust window: p known only to lie in [0.02, p_hi]; known-p window at p_hi
     (lines) vs deposits safe across the whole interval (shaded), per n.
 """
@@ -29,6 +31,9 @@ from dra_sim.sweeps import summarize  # noqa: E402
 # Categorical slots 1-3 of the validated reference palette (dataviz skill);
 # three series at most per panel, so every pair stays distinguishable for CVD.
 SERIES = ["#257de0", "#f47230", "#00b894"]
+# Sequential blue ramp (dataviz reference palette), light -> dark as n grows.
+RAMP = ["#6aabf1", "#338ced", "#257de0", "#1b64be", "#1757ac", "#0e3d7e"]
+BASE_N = (2, 3, 5)  # F1, F3, F4, F6 show these; F7 shows every n run
 TEXT, MUTED, GRID = "#191919", "#666666", "#e5e5e5"
 plt.rcParams.update({
     "axes.edgecolor": MUTED, "axes.labelcolor": TEXT, "text.color": TEXT,
@@ -218,15 +223,43 @@ def f5_forfeit_regimes(csv_path, out_dir):
     _save(fig, Path(out_dir), "f5_forfeit_regimes")
 
 
+def f7_bidder_count(results_dir, out_dir, label):
+    """Returns the bidder counts drawn (base sweep plus results_dir/large_n)."""
+    results_dir = Path(results_dir)
+    rows = _read(results_dir / "phase1.csv")
+    if (results_dir / "large_n" / "phase1.csv").exists():
+        rows += _read(results_dir / "large_n" / "phase1.csv")
+    windows, p_max = summarize(rows)
+    ns = sorted({int(r["n"]) for r in rows})
+    assert len(ns) <= len(RAMP), "F7 has shades for six bidder counts"
+    fig, ax = plt.subplots(figsize=(6, 3.5), layout="constrained")
+    nan = float("nan")
+    for color, n in zip(RAMP[-len(ns):], ns):  # darkest shades, largest n darkest
+        ps = sorted(p for (m, p) in windows if m == n)
+        for key, style in (("C_max", "-"), ("C_star", "--")):
+            ys = [nan if windows[(n, p)][key] is None else windows[(n, p)][key] for p in ps]
+            ax.plot(ps, ys, color=color, linestyle=style,
+                    label=f"n = {n} (p_max = {p_max[n]})" if key == "C_max" else None)
+    ax.plot([], [], color=MUTED, label="solid: ceiling C_max")
+    ax.plot([], [], color=MUTED, linestyle="--", label="dashed: floor C*")
+    ax.set(xlabel="reveal failure rate p", ylabel="deposit C")
+    fig.legend(loc="outside right center")
+    fig.suptitle(f"Safe window by number of bidders ({label} participation)")
+    _save(fig, Path(out_dir), f"f7_{label}")
+    return ns
+
+
 def make_figures(results_dir, out_dir, label):
     results_dir, out_dir = Path(results_dir), Path(out_dir)
-    rows = _read(results_dir / "phase1.csv")
+    all_rows = _read(results_dir / "phase1.csv")
+    rows = [r for r in all_rows if int(r["n"]) in BASE_N]
     f1_safe_window(rows, out_dir, label)
     f2_shill_curves(_read(results_dir / "f2_curves.csv"), out_dir, label)
     f3_deadline(_read(results_dir / "deadline_cost.csv"), _read(results_dir / "deadline.csv"),
                 out_dir, label)
     f4_revenue_and_joiners(rows, out_dir, label)
     f6_robust(rows, out_dir, label)
+    f7_bidder_count(results_dir, out_dir, label)
 
 
 if __name__ == "__main__":
