@@ -3,6 +3,7 @@
   python -m dra_sim.run --n 2 --p 0.1          one cell: mean revenue of honest auctions
   python -m dra_sim.run --phase 1 [--pilot]    full Phase 1 grid, both participation
                                                timings -> results/<timing>/*.csv
+  python -m dra_sim.run --phase 2 [--pilot]    censorship x forfeit regimes -> results/f5_payoffs.csv
 
 Rule (one cell): n honest bidders bid their value; each reveal fails with
 probability p; print the mean revenue (and standard error) of the auction rule.
@@ -15,6 +16,7 @@ import time
 from dataclasses import replace
 
 from dra_sim.cell import simulate_revenue
+from dra_sim.censorship import STRATEGIES, forfeit_sweep
 from dra_sim.config import Config
 from dra_sim.deadline import deadline_sweep, optimal_deadline, window_width
 from dra_sim.robust import robust_breaking_point, robust_window
@@ -25,13 +27,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, nargs="+", default=None, help="number(s) of bidders")
     parser.add_argument("--p", type=float, help="reveal failure rate (one-cell mode)")
-    parser.add_argument("--phase", type=int, choices=[1], help="run the Phase 1 grid")
+    parser.add_argument("--phase", type=int, choices=[1, 2], help="run the Phase 1 grid or the Phase 2 regime comparison")
     parser.add_argument("--pilot", action="store_true", help="20k trials + large-n estimate")
     parser.add_argument("--trials", type=int, default=None)
     args = parser.parse_args(argv)
 
     if args.phase == 1:
         run_phase1(args)
+        return
+    if args.phase == 2:
+        run_phase2(args)
         return
     if args.p is None or args.n is None or len(args.n) != 1:
         parser.error("one-cell mode needs --n N --p P (or use --phase 1)")
@@ -85,6 +90,20 @@ def run_phase1(args):
     if args.pilot:
         for n, minutes in estimate_large_n(base).items():
             print(f"estimate n={n} at 100k trials (one timing): {minutes:.1f} min")
+
+
+def run_phase2(args):
+    """Auctioneer payoff by strategy x forfeit regime (n = 3, p = 0.1)."""
+    config = Config(trials=args.trials or (20_000 if args.pilot else 100_000))
+    start = time.perf_counter()
+    rows = forfeit_sweep(config)
+    print(f"[phase 2] {len(rows)} rows, {config.trials} trials, {time.perf_counter() - start:.0f} s")
+    payoff = {(r["regime"], r["C"], r["strategy"]): r["payoff"] for r in rows}
+    for regime in ("burn", "auctioneer", "winner"):
+        for C in (0.5, 1.0):
+            gains = "  ".join(f"{s}={payoff[(regime, C, s)] - payoff[(regime, C, 'honest')]:+.3f}"
+                              for s in STRATEGIES[1:])
+            print(f"   {regime:<10} C={C}: gain over honest: {gains}")
 
 
 if __name__ == "__main__":
