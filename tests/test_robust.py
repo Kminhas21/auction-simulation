@@ -28,3 +28,22 @@ def test_robust_deposits_are_safe_at_every_failure_rate_in_the_interval():
 def test_robust_window_is_empty_when_no_deposit_survives_the_whole_interval():
     rows = [row(0.02, 0.4, True, True), row(0.06, 0.4, False, True)]
     assert robust_window(rows, n=2, p_lo=0.02, p_hi=0.06) == []
+
+
+def test_robust_window_sits_inside_every_known_p_window_of_a_real_sweep(tmp_path):
+    from dra_sim.figures import _read  # reads the CSV back: no new simulation
+
+    config = Config(trials=5_000, participation_timing="ex_ante",
+                    p_grid=(0.0, 0.02, 0.04, 0.06, 0.08, 0.1), C_grid=tuple(i / 10 for i in range(11)))
+    sweep(config, n_values=(2,), out_dir=tmp_path, workers=1)
+    rows = _read(tmp_path / "phase1.csv")
+    found_any = False
+    for p_lo, p_hi in [(0.02, 0.02), (0.02, 0.06), (0.0, 0.1), (0.04, 0.08)]:
+        robust = robust_window(rows, 2, p_lo, p_hi)
+        found_any |= bool(robust)
+        for r in rows:
+            if p_lo - 1e-9 <= r["p"] <= p_hi + 1e-9 and r["C"] in robust:
+                assert is_safe(r)
+    assert found_any  # the property is not vacuous
+    with pytest.raises(ValueError):
+        robust_window(rows, 2, 0.3, 0.4)  # interval outside the grid
