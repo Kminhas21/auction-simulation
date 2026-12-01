@@ -16,6 +16,7 @@ and with n - 1 independent rivals the chance of winning at x is G(x)^(n - 1).
 
 from typing import NamedTuple
 
+from scipy.integrate import quad
 from scipy.optimize import brentq
 
 from dra_sim.cell import simulate_revenue
@@ -57,8 +58,16 @@ def solve_cutoff(n, p, C, config):
     there is exactly one solution. (Iterating "guess a cutoff, re-solve"
     oscillates instead: fewer rivals pushes the next guess back down.)
     Returns 1.0 when nobody gains enough to join.
+
+    Ex-ante timing (ADR-0002): bidders choose before seeing their value, so all
+    face the same average gain E[u(V)] = integral of u(v) over [r, 1] (rivals
+    all join; values below r never win). Everyone joins (cutoff 0) iff
+    (1 - p) * E[u(V)] >= p * C, otherwise nobody does (cutoff 1).
     """
     r = config.r
+    if config.participation_timing == "ex_ante":
+        mean_gain, _ = quad(lambda v: expected_surplus(v, n, p, 0.0, r), r, 1.0)
+        return 0.0 if (1 - p) * mean_gain >= p * C else 1.0
     if p == 0 or C == 0:  # nothing can be forfeited, so everyone above r joins
         return r
 

@@ -95,3 +95,14 @@ def test_cutoff_criterion_behind_flag():
     cfg = Config(participation_rule="cutoff")  # ok iff v_hat <= r + 0.05
     assert participation(n=2, p=0.0, C=0.5, config=cfg).ok          # v_hat = r
     assert not participation(n=2, p=0.3, C=1.0, config=cfg).ok      # v_hat = 1
+
+
+# Ex-ante participation (ADR-0002): decide before knowing your value, so
+# everyone joins iff (1 - p) * E[u(V)] >= p * C. Hand check at n = 2, p = 0.1:
+# E[u(V)] = integral over [0.5, 1] of (1 - x)(0.1 + 0.9x) dx = 0.0875,
+# so everyone joins iff C <= 0.9 * 0.0875 / 0.1 = 0.7875.
+@pytest.mark.parametrize("C, everyone_joins", [(0.0, True), (0.78, True), (0.80, False)])
+def test_ex_ante_all_or_nobody_joins_at_hand_worked_threshold(C, everyone_joins):
+    config = Config(trials=2_000, participation_timing="ex_ante")
+    result = participation(2, 0.1, C, config)
+    assert result.mean_joiners == (2 if everyone_joins else 0)
