@@ -47,6 +47,19 @@ def expected_surplus(v, n, p, cutoff, r):
     return flat + rise / ((m + 1) * (1 - p))
 
 
+def forfeit_bonus(v, n, p, cutoff, r, C):
+    """Winner regime only: expected forfeits an honest bidder with value v
+    collects, given its own reveal arrived. It wins iff v >= r and no rival
+    beats v (chance G(v) each); each rival that joined (value >= cutoff) but
+    failed (chance q = p * (1 - cutoff)) adds C to the prize. Summing over the
+    n - 1 rivals: C * (n - 1) * q * G(v)^(n - 2)."""
+    if v < r or n < 2:
+        return 0.0
+    q = p * (1 - cutoff)
+    g = 1 - (1 - p) * (1 - max(v, cutoff))
+    return C * (n - 1) * q * g ** (n - 2)
+
+
 def solve_cutoff(n, p, C, config):
     """Symmetric equilibrium cutoff v_hat: bidders with value >= v_hat join.
 
@@ -63,6 +76,9 @@ def solve_cutoff(n, p, C, config):
     pays rho * C * T for keeping the deposit locked, so the cost side becomes
     p * C + rho * C * T (lockup_T = 0 is the Phase 1 baseline).
 
+    Winner regime (SPEC Phase 2): forfeits are paid to the winner, so the gain
+    side also includes forfeit_bonus.
+
     Ex-ante timing (ADR-0002): bidders choose before seeing their value, so all
     face the same average gain E[u(V)] = integral of u(v) over [r, 1] (rivals
     all join; a joiner whose value turns out below r still risks the forfeit
@@ -74,14 +90,19 @@ def solve_cutoff(n, p, C, config):
     """
     r = config.r
     cost = p * C + config.rho * C * config.lockup_T
+
+    def gain(v, cutoff):  # what a revealed bidder with value v expects to win
+        bonus = forfeit_bonus(v, n, p, cutoff, r, C) if config.forfeit_to == "winner" else 0.0
+        return expected_surplus(v, n, p, cutoff, r) + bonus
+
     if config.participation_timing == "ex_ante":
-        mean_gain, _ = quad(lambda v: expected_surplus(v, n, p, 0.0, r), r, 1.0)
+        mean_gain, _ = quad(lambda v: gain(v, 0.0), r, 1.0)
         return 0.0 if (1 - p) * mean_gain >= cost else 1.0
     if cost == 0:  # joining costs nothing, so everyone above r joins
         return r
 
     def break_even(c):
-        return (1 - p) * expected_surplus(c, n, p, c, r) - cost
+        return (1 - p) * gain(c, c) - cost
 
     return 1.0 if break_even(1.0) < 0 else brentq(break_even, r, 1.0, xtol=1e-9)
 

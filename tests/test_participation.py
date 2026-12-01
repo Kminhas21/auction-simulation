@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.participation import expected_surplus, participation, solve_cutoff
+from dra_sim.participation import expected_surplus, forfeit_bonus, participation, solve_cutoff
 
 
 def test_surplus_without_failures_matches_hand_integral():
@@ -106,3 +106,37 @@ def test_ex_ante_all_or_nobody_joins_at_hand_worked_threshold(C, everyone_joins)
     config = Config(trials=2_000, participation_timing="ex_ante")
     result = participation(2, 0.1, C, config)
     assert result.mean_joiners == (2 if everyone_joins else 0)
+
+
+# Winner regime (SPEC Phase 2): an honest winner also collects the deposits of
+# rivals who joined but whose reveals failed. Closed form for that bonus:
+# C * (n - 1) * p * (1 - cutoff) * G(v)^(n - 2) for v >= r.
+def monte_carlo_bonus(v, n, p, cutoff, r, C, trials=400_000, seed=2):
+    rng = np.random.default_rng(seed)
+    rivals = rng.random((trials, n - 1))
+    joined = rivals >= cutoff
+    arrived = rng.random((trials, n - 1)) >= p
+    best = np.where(joined & arrived, rivals, -np.inf).max(axis=1, initial=-np.inf)
+    wins = (v >= r) & (v > best)
+    bonus = np.where(wins, C * (joined & ~arrived).sum(axis=1), 0.0)
+    return bonus.mean(), bonus.std(ddof=1) / np.sqrt(trials)
+
+
+@pytest.mark.parametrize("v, n, p, cutoff", [
+    (0.8, 3, 0.2, 0.6), (0.9, 5, 0.1, 0.0), (0.7, 2, 0.4, 0.5), (0.6, 3, 0.3, 0.8), (0.4, 3, 0.2, 0.5),
+])
+def test_winner_forfeit_bonus_matches_monte_carlo(v, n, p, cutoff):
+    mean, se = monte_carlo_bonus(v, n, p, cutoff, 0.5, C=0.5)
+    assert forfeit_bonus(v, n, p, cutoff, 0.5, C=0.5) == pytest.approx(mean, abs=3 * se + 1e-12)
+
+
+@pytest.mark.parametrize("C, joins_winner, joins_burn", [(0.78, True, True), (1.0, True, False), (1.42, True, False), (1.44, False, False)])
+def test_winner_bonus_raises_the_ex_ante_join_threshold(C, joins_winner, joins_burn):
+    # n = 2, p = 0.1, everyone joins: the rival's deposit is forfeited w.p. 0.1
+    # and I win it when my value is >= r (w.p. 0.5), so E[bonus] = 0.05 * C.
+    # Joining needs 0.9 * (0.0875 + 0.05 * C) >= 0.1 * C  ->  C <= 0.07875 / 0.055 = 1.4318
+    # (burn: C <= 0.7875)
+    winner = Config(trials=2_000, participation_timing="ex_ante", forfeit_to="winner")
+    burn = Config(trials=2_000, participation_timing="ex_ante")
+    assert participation(2, 0.1, C, winner).mean_joiners == (2 if joins_winner else 0)
+    assert participation(2, 0.1, C, burn).mean_joiners == (2 if joins_burn else 0)
