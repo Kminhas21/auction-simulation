@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.deadline import bidder_cost, optimal_deadline
+from dra_sim.deadline import bidder_cost, deadline_sweep, optimal_deadline, window_width
 from dra_sim.participation import participation, solve_cutoff
 from dra_sim.shill import shill_check
 
@@ -46,3 +46,27 @@ def test_shill_deposit_pays_no_lock_up_cost():
     a = shill_check(2, 0.1, 0.3, base, cutoff=0.6).profit
     b = shill_check(2, 0.1, 0.3, locked, cutoff=0.6).profit
     assert np.array_equal(a, b)
+
+
+def test_window_width_counts_safe_deposits_per_deadline():
+    def row(T, C, deterred, ok, joiners=1.0):
+        return {"n": 2, "T": T, "C": C, "deterred": deterred, "participation_ok": ok,
+                "mean_joiners": joiners}
+
+    rows = [
+        # T = 1: C = 0.5 and 1.0 are both safe -> width 2 steps of 0.5
+        row(1.0, 0.0, False, True), row(1.0, 0.5, True, True), row(1.0, 1.0, True, True),
+        # T = 4: only C = 0.5 is safe; C = 1.0 empties the auction
+        row(4.0, 0.0, False, True), row(4.0, 0.5, True, True), row(4.0, 1.0, True, False, 0.0),
+    ]
+    assert window_width(rows, C_step=0.5) == {(2, 1.0): 1.0, (2, 4.0): 0.5}
+
+
+def test_deadline_sweep_writes_one_row_per_cell_with_its_deadline(tmp_path):
+    config = Config(trials=1_000, C_grid=(0.0, 0.5), T_grid=(0.0, 3.0))
+    rows = deadline_sweep(config, n_values=(2,), out_dir=tmp_path, workers=1)
+    text = (tmp_path / "deadline.csv").read_text().splitlines()
+    assert text[0].startswith("T,n,p,C,") and len(text) == 1 + 2 * 2
+    assert {round(r["p"], 4) for r in rows} == {1.0, round(math.exp(-3), 4)}
+    cost = (tmp_path / "deadline_cost.csv").read_text().splitlines()
+    assert cost[0] == "T,p,K_per_C" and len(cost) > 100  # fine T grid for the smooth curve

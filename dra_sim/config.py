@@ -28,3 +28,4 @@ class Config:
     n_values: tuple = (2, 3, 5)
     p_grid: tuple = field(default_factory=lambda: _grid(0.5, 0.01))
     C_grid: tuple = field(default_factory=lambda: _grid(1.0, 0.02))
+    T_grid: tuple = field(default_factory=lambda: _grid(10.0, 0.25))  # deadline sweep
