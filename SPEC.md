@@ -141,10 +141,10 @@ Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is
   - **winner** (the papers' rule): forfeits paid to the winner; if there is no sale, forfeits are burned.
 - Expected claims to verify by case analysis + simulation:
   - Burn: censoring a real reveal never raises single-auction revenue (removing a bid weakly lowers max(b2, r) or removes the winner).
-  - Auctioneer: censor every revealed bidder below the top two → revenue unchanged, +C per victim; concealing the shill becomes free ⇒ not credible for any C.
+  - Auctioneer: censor every revealed bidder below the top two → revenue unchanged, +C per victim; concealing the shill becomes free ⇒ not credible for any C. (Found in testing: when C > b2 − r it is better still to censor the runner-up too, so the winner pays only r; the brute-force best subset is used.)
   - Winner: a revealed shill above all real bids wins and collects k·C from the k failed honest joiners ⇒ shill payoff in the overshoot case becomes max(price0 − C, k·C) and in the no-real-bid-≥-r case k·C; larger C makes this worse. With censorship, the auctioneer can censor everyone and collect every deposit. Honest winners also collect k·C, raising u(v).
   - Indirect effect under burn: bidders face effective p' = p + (censorship rate) → participation drops.
-- Output F5 (auctioneer payoff by strategy × regime). Reuse Phase 1 code; no SimPy.
+- Output F5 (auctioneer payoff by strategy × regime). Reuse Phase 1 code; no SimPy. `--phase 2` writes `results/f5_payoffs.csv` (regime, C, strategy, payoff, s.e.) at n = 3, p = 0.1, everyone joining, for strategies honest / shill / censor / shill + censor.
 - Overlap checked: Chitra, Ferreira & Kulkarni (AFT 2024) assume censorship away and only use pay-to-winner.
 
 ### Phase 3 — uncertain p (COMMITTED, no new simulation)
