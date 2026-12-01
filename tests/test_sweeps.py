@@ -54,3 +54,16 @@ def test_sweep_writes_deterministic_csv_and_separate_timing(tmp_path):
     assert a == (tmp_path / "b" / "phase1.csv").read_text()  # same seed, any worker count
     assert (tmp_path / "a" / "timing.csv").read_text().startswith("n,p,C,runtime_s")
     assert len(first) == len(second) == 6
+
+
+def test_ex_ante_has_a_safe_window_where_interim_has_none():
+    """ADR-0002: at n = 2, p = 0.05 a deposit near the reserve deters the shill
+    and keeps everyone under ex-ante timing; under interim timing the
+    free-reserve shill leaves no deposit that is both."""
+    cells = [(2, 0.05, C) for C in (0.3, 0.4, 0.5, 0.6, 0.7)]
+    ex_ante = Config(trials=20_000, participation_timing="ex_ante")
+    interim = Config(trials=20_000)
+    windows, _ = summarize([run_cell(*cell, ex_ante) for cell in cells])
+    assert not windows[(2, 0.05)]["empty"]
+    windows, _ = summarize([run_cell(*cell, interim) for cell in cells])
+    assert windows[(2, 0.05)]["empty"]
