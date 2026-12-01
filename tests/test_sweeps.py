@@ -74,3 +74,10 @@ def test_ex_ante_has_a_safe_window_where_interim_has_none():
     assert not windows[(2, 0.05)]["empty"]
     windows, _ = summarize([run_cell(*cell, interim) for cell in cells])
     assert windows[(2, 0.05)]["empty"]
+
+
+def test_empty_auction_is_never_a_safe_window():
+    """At p = 1 nobody's reveal arrives: revenue 0 passes the revenue rule
+    (0 >= 0.9 * 0) and nothing deters, but an empty auction is not safe."""
+    windows, _ = summarize([row(2, 1.0, 0.5, True, True, joiners=0.0)])
+    assert windows[(2, 1.0)]["empty"]

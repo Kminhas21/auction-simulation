@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from dra_sim.sweeps import _write, run_cell
+from dra_sim.sweeps import _write, is_safe, run_cell
 
 
 def fail_rate(T, config):
@@ -71,11 +71,11 @@ def deadline_sweep(config, n_values=None, out_dir="results", workers=None):
 
 
 def window_width(rows, C_step):
-    """Safe-window width per (n, T): how much of the deposit grid is both
-    deterred (with someone still joining) and participation_ok."""
+    """Safe-window width per (n, T): the number of safe deposits on the grid
+    (is_safe, same rule as summarize) times the grid step. This measures the
+    safe set itself, not C_max - C*, which could span unsafe gaps."""
     width = {}
     for r in rows:
         key = (int(r["n"]), r["T"])
-        safe = r["deterred"] and r["participation_ok"] and r["mean_joiners"] > 0
-        width[key] = width.get(key, 0.0) + (C_step if safe else 0.0)
+        width[key] = width.get(key, 0.0) + (C_step if is_safe(r) else 0.0)
     return width

@@ -38,13 +38,21 @@ def run_cell(n, p, C, config):
     }
 
 
+def is_safe(row):
+    """A deposit is safe when it deters the shill and keeps participation_ok
+    while someone still joins: an empty auction trivially has no profitable
+    shill (and, at p = 1, passes the revenue rule with 0 >= 0), but it is not
+    a working auction."""
+    return row["deterred"] and row["participation_ok"] and row["mean_joiners"] > 0
+
+
 def summarize(rows):
     """Safe window per (n, p) and breaking point p_max per n (SPEC §2.7).
 
-    C_star = smallest deposit that is deterred while someone still joins (an
-    empty auction trivially has no profitable shill, which deters nothing); C_max = largest deposit with
-    participation_ok (None if there is none). The window is empty when no
-    deposit is both; p_max is the smallest p with an empty window.
+    C_star = smallest deposit that is deterred while someone still joins;
+    C_max = largest deposit with participation_ok (None if there is none).
+    The window is empty when no deposit is safe (is_safe); p_max is the
+    smallest p with an empty window.
     """
     cells = {}
     for r in rows:
@@ -56,7 +64,7 @@ def summarize(rows):
         windows[key] = {
             "C_star": min(deterred, default=None),
             "C_max": max(ok, default=None),
-            "empty": not any(r["deterred"] and r["participation_ok"] for r in group),
+            "empty": not any(is_safe(r) for r in group),
         }
     p_max = {}
     for n, p in sorted(windows):
