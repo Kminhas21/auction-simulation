@@ -68,23 +68,32 @@ def shill_payoff(bids, revealed, s, C, r, failed=0, forfeit_to="burn"):
     return np.maximum(reveal, conceal)
 
 
+def honest_payoff(bids, revealed, failed, C, r, forfeit_to):
+    """Auctioneer payoff with no shill: the revenue, plus the failed joiners'
+    forfeits when they are paid to the auctioneer."""
+    return revenue(bids, revealed, r) + (failed * C if forfeit_to == "auctioneer" else 0.0)
+
+
 def shill_check(n, p, C, config, cutoff=None):
     """Best shill at one cell, given who joins (values >= cutoff; default r).
 
-    Profit at s = mean(payoff with shill at s - honest revenue), same auctions
+    Profit at s = mean(payoff with shill at s - honest payoff), same auctions
     for every s. The cell is deterred when no s earns a profit that is
     statistically above zero (profit <= 2 standard errors): Monte Carlo noise
     alone must not count as a profitable shill.
     """
     cutoff = config.r if cutoff is None else cutoff
     values, fail_draws = draw(n, config)
-    revealed = (fail_draws >= p) & (values >= cutoff)
+    joined = values >= cutoff
+    revealed = (fail_draws >= p) & joined
+    failed = (joined & ~revealed).sum(axis=1)  # k: failed honest joiners
     # Sum gains in chunks of auctions so memory stays ~(201 x CHUNK) per call.
     total = np.zeros(len(S_GRID))
     total_sq = np.zeros(len(S_GRID))
     for start in range(0, len(values), CHUNK):
-        v, rev = values[start : start + CHUNK], revealed[start : start + CHUNK]
-        gain = shill_payoff(v, rev, S_GRID[:, None], C, config.r) - revenue(v, rev, config.r)
+        v, rev, k = (a[start : start + CHUNK] for a in (values, revealed, failed))
+        gain = (shill_payoff(v, rev, S_GRID[:, None], C, config.r, k, config.forfeit_to)
+                - honest_payoff(v, rev, k, C, config.r, config.forfeit_to))
         total += gain.sum(axis=1)
         total_sq += (gain**2).sum(axis=1)
     T = len(values)

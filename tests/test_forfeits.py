@@ -9,7 +9,8 @@ import pytest
 
 from dra_sim.auction import revenue
 from dra_sim.censorship import NO_SHILL, best_censored_payoff
-from dra_sim.shill import shill_payoff
+from dra_sim.config import Config
+from dra_sim.shill import shill_check, shill_payoff
 
 BIDS = np.array([[0.9, 0.7]])
 BOTH = np.array([[True, True]])
@@ -79,3 +80,17 @@ def test_winner_regime_censor_all_lets_the_shill_collect_every_deposit():
     # beating the honest 0.7 and the overshoot-conceal 0.7 - 0.3
     best = best_censored_payoff(FOUR, ALL4, NONE, 0.95, 0.3, 0.5, "winner")
     assert best.tolist() == pytest.approx([1.2])
+
+
+def test_paying_the_auctioneer_deters_no_shill_even_with_a_huge_deposit():
+    config = Config(trials=20_000, forfeit_to="auctioneer")
+    assert not shill_check(2, 0.0, 1.0, config).deterred  # concealing is free
+    assert shill_check(2, 0.0, 1.0, Config(trials=20_000)).deterred  # burn: deterred
+
+
+def test_paying_the_winner_makes_a_bigger_deposit_a_bigger_prize_for_the_shill():
+    config = Config(trials=20_000, forfeit_to="winner")
+    small, large = (shill_check(2, 0.1, C, config) for C in (0.5, 1.0))
+    assert not large.deterred
+    assert large.max_profit > small.max_profit + 2 * (large.se.max() + small.se.max())
+    assert shill_check(2, 0.1, 1.0, Config(trials=20_000)).max_profit < large.max_profit  # burn
