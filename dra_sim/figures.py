@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from dra_sim.deadline import window_width  # noqa: E402
 from dra_sim.robust import robust_window  # noqa: E402
-from dra_sim.sweeps import summarize  # noqa: E402
+from dra_sim.sweeps import off_grid, summarize  # noqa: E402
 
 # Categorical slots 1-3 of the validated reference palette (dataviz skill);
 # three series at most per panel, so every pair stays distinguishable for CVD.
@@ -222,6 +222,12 @@ def f5_forfeit_regimes(csv_path, out_dir):
     _save(fig, Path(out_dir), "f5_forfeit_regimes")
 
 
+def _p_max_label(windows, p_max, n):
+    if off_grid(windows, n):
+        return "C* above C grid"
+    return f"p_max = {p_max[n]:g}" if p_max[n] is not None else "p_max: never closes"
+
+
 def f7_bidder_count(results_dir, out_dir, label):
     """Returns the bidder counts drawn (base sweep plus results_dir/large_n)."""
     results_dir = Path(results_dir)
@@ -239,7 +245,7 @@ def f7_bidder_count(results_dir, out_dir, label):
         for key, style in (("C_max", "-"), ("C_star", "--")):
             ys = [nan if windows[(n, p)][key] is None else windows[(n, p)][key] for p in ps]
             ax.plot(ps, ys, color=color, linestyle=style,
-                    label=f"n = {n} (p_max = {p_max[n] if p_max[n] is not None else 'never closes'})"
+                    label=f"n = {n} ({_p_max_label(windows, p_max, n)})"
                     if key == "C_max" else None)
     ax.plot([], [], color=MUTED, label="solid: ceiling C_max")
     ax.plot([], [], color=MUTED, linestyle="--", label="dashed: floor C*")
