@@ -39,18 +39,18 @@ plt.rcParams.update({
 })
 
 
+TEXT_COLUMNS = ("regime", "strategy")
+
+
 def _read(path):
-    """CSV rows with numbers as floats, True/False as bools, and names (like a
-    forfeit regime) kept as text."""
-    def parse(x):
-        if x in ("True", "False"):
-            return x == "True"
-        try:
-            return float(x)
-        except ValueError:
+    """CSV rows with numbers as floats, True/False as bools, and the named
+    columns (regime, strategy) as text; any other bad field raises ValueError."""
+    def parse(key, x):
+        if key in TEXT_COLUMNS:
             return x
+        return x == "True" if x in ("True", "False") else float(x)
     with open(path, newline="") as f:
-        return [{k: parse(v) for k, v in row.items()} for row in csv.DictReader(f)]
+        return [{k: parse(k, v) for k, v in row.items()} for row in csv.DictReader(f)]
 
 
 def _legend_below(fig, ax, ncol):
@@ -202,6 +202,7 @@ def f5_forfeit_regimes(csv_path, out_dir):
                              squeeze=False, layout="constrained")
     for ax, regime in zip(axes[0], regimes):
         cheats = [s for s in strategies if s != "honest"]
+        assert len(cheats) <= len(SERIES), "F5 has colors for three cheating strategies"
         styles = [(s, dict(color=c)) for s, c in zip(cheats, SERIES)]
         # honest last, as a dashed baseline, so it stays visible where a cheat ties it
         styles.append(("honest", dict(color=MUTED, linestyle="--")))

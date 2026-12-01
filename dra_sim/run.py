@@ -36,6 +36,8 @@ def main(argv=None):
         run_phase1(args)
         return
     if args.phase == 2:
+        if args.n:
+            parser.error("--phase 2 runs n = 3 only (SPEC Phase 2); drop --n")
         run_phase2(args)
         return
     if args.p is None or args.n is None or len(args.n) != 1:
@@ -98,10 +100,10 @@ def run_phase2(args):
     start = time.perf_counter()
     rows = forfeit_sweep(config)
     print(f"[phase 2] {len(rows)} rows, {config.trials} trials, {time.perf_counter() - start:.0f} s")
-    payoff = {(r["regime"], r["C"], r["strategy"]): r["payoff"] for r in rows}
+    gain = {(r["regime"], r["C"], r["strategy"]): (r["gain"], r["gain_se"]) for r in rows}
     for regime in ("burn", "auctioneer", "winner"):
         for C in (0.5, 1.0):
-            gains = "  ".join(f"{s}={payoff[(regime, C, s)] - payoff[(regime, C, 'honest')]:+.3f}"
+            gains = "  ".join(f"{s}={gain[(regime, C, s)][0]:+.3f}+/-{gain[(regime, C, s)][1]:.3f}"
                               for s in STRATEGIES[1:])
             print(f"   {regime:<10} C={C}: gain over honest: {gains}")
 

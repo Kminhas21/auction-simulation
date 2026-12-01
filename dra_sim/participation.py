@@ -102,6 +102,9 @@ def solve_cutoff(n, p, C, config):
         return r
 
     def break_even(c):
+        # Without the winner bonus this rises with c (one root). The bonus falls
+        # as c rises, so brentq then returns a root; on our grid (C <= 1,
+        # p <= 0.5, n <= 5) break_even stays increasing (checked numerically).
         return (1 - p) * gain(c, c) - cost
 
     return 1.0 if break_even(1.0) < 0 else brentq(break_even, r, 1.0, xtol=1e-9)
