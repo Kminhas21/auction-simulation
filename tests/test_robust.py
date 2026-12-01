@@ -2,7 +2,7 @@ import pytest
 
 from dra_sim.config import Config
 from dra_sim.robust import robust_breaking_point, robust_window
-from dra_sim.sweeps import is_safe, sweep
+from dra_sim.sweeps import summarize, sweep
 
 
 def row(p, C, deterred, ok):
@@ -37,13 +37,15 @@ def test_robust_window_sits_inside_every_known_p_window_of_a_real_sweep(tmp_path
                     p_grid=(0.0, 0.02, 0.04, 0.06, 0.08, 0.1), C_grid=tuple(i / 10 for i in range(11)))
     sweep(config, n_values=(2,), out_dir=tmp_path, workers=1)
     rows = _read(tmp_path / "phase1.csv")
+    windows, _ = summarize(rows)
     found_any = False
     for p_lo, p_hi in [(0.02, 0.02), (0.02, 0.06), (0.0, 0.1), (0.04, 0.08)]:
         robust = robust_window(rows, 2, p_lo, p_hi)
         found_any |= bool(robust)
-        for r in rows:
-            if p_lo - 1e-9 <= r["p"] <= p_hi + 1e-9 and r["C"] in robust:
-                assert is_safe(r)
+        for (n, p), w in windows.items():
+            if p_lo - 1e-9 <= p <= p_hi + 1e-9 and robust:
+                # inside the known-p window [C*, C_max] at every p in the interval
+                assert not w["empty"] and w["C_star"] <= robust[0] and robust[-1] <= w["C_max"]
     assert found_any  # the property is not vacuous
     with pytest.raises(ValueError):
         robust_window(rows, 2, 0.3, 0.4)  # interval outside the grid
