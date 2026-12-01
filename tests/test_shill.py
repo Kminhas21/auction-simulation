@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from dra_sim.config import Config
+from dra_sim.participation import solve_cutoff
 from dra_sim.shill import S_GRID, shill_check, shill_payoff
 
 BIG = Config(trials=100_000)
@@ -85,8 +86,6 @@ def test_theorem_4_1_reserve_sized_deposit_deters(n):
 # one joiner reveals: profit = (s - r) * P(exactly one revealed joiner).
 @pytest.mark.parametrize("n, p, C", [(2, 0.1, 1.0), (3, 0.2, 0.5)])
 def test_free_reserve_shill_profit_matches_closed_form(n, p, C):
-    from dra_sim.participation import solve_cutoff
-
     config = Config(trials=20_000)
     cutoff = solve_cutoff(n, p, C, config)
     result = shill_check(n, p, C, config, cutoff=cutoff)

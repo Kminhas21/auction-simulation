@@ -64,5 +64,6 @@ def run_phase1(args):
         for n, minutes in estimate_large_n(base).items():
             print(f"estimate n={n} at 100k trials (one timing): {minutes:.1f} min")
 
+
 if __name__ == "__main__":
     main()
