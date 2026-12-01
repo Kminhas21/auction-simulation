@@ -77,7 +77,7 @@ u(v) depends on how many rivals join, which depends on everyone's u(v). Solve fo
 
 For a fixed participation profile, C* = smallest C such that max_s profit(s, C) ≤ 0, over an s-grid (step 0.005). Because participation depends on C, evaluate **per grid cell (p, C)**:
 
-- `deterred(p, C)` = [for every s, profit(s, C | participation at (p, C)) ≤ 2 s.e.] — no shill earns a profit statistically above zero. A strict "≤ 0" never deters in simulation: at C ≥ 0.5 the true best profit sits just below 0 (≈ −3e-5) while noise is ≈ 1e-4. Cost: C* is biased down by about one grid step (n = 1 measures 0.48 vs exact 0.5 at 100k–400k trials). Report this in the paper/report.
+- `deterred(p, C)` = [for every s, profit(s, C | participation at (p, C)) ≤ 3 s.e.] — no shill earns a profit statistically above zero. A strict "≤ 0" never deters in simulation: at C ≥ 0.5 the true best profit sits just below 0 (≈ −3e-5) while noise is ≈ 1e-4. The bar is 3 s.e., not 2, because ~200 shill bids are tested per cell: at 2 s.e. a shill tied with the reserve (s = 0.505, true profit ≈ 0) passed by luck in the final run and cut ex-ante n = 3 p_max from 0.13 to 0.02 (ADR-0003). Cost: C* is biased down by one to two grid steps (n = 1 measures 0.46 vs exact 0.5 at 100k trials; n = 2, 3, 5 measure 0.46–0.48). Report this in the paper/report.
 - C*(p) = smallest grid C with deterred = True.
 
 ### 2.6 Participation criterion C_max(p)
