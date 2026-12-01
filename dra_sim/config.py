@@ -18,6 +18,7 @@ class Config:
     lam: float = 1.0         # reveal delay ~ Exp(lam), so p(T) = exp(-lam * T); T is
                              # not stored: the deadline ticket converts between T and p
     rho: float = 0.01        # cost per unit time of a locked deposit
+    lockup_T: float = 0.0    # deadline variant: joiners also pay rho * C * lockup_T
     eps: float = 0.10        # participation_ok: revenue >= (1 - eps) * R(p, C=0)
     participation_rule: str = "revenue"  # or "cutoff": ok iff v_hat <= r + delta
     delta: float = 0.05

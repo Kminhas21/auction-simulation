@@ -59,6 +59,10 @@ def solve_cutoff(n, p, C, config):
     oscillates instead: fewer rivals pushes the next guess back down.)
     Returns 1.0 when nobody gains enough to join.
 
+    Deadline variant (SPEC §4.2): with config.lockup_T = T > 0 a joiner also
+    pays rho * C * T for keeping the deposit locked, so the cost side becomes
+    p * C + rho * C * T (lockup_T = 0 is the Phase 1 baseline).
+
     Ex-ante timing (ADR-0002): bidders choose before seeing their value, so all
     face the same average gain E[u(V)] = integral of u(v) over [r, 1] (rivals
     all join; a joiner whose value turns out below r still risks the forfeit
@@ -69,14 +73,15 @@ def solve_cutoff(n, p, C, config):
     joiner facing no rivals would gain more); see ADR-0002.
     """
     r = config.r
+    cost = p * C + config.rho * C * config.lockup_T
     if config.participation_timing == "ex_ante":
         mean_gain, _ = quad(lambda v: expected_surplus(v, n, p, 0.0, r), r, 1.0)
-        return 0.0 if (1 - p) * mean_gain >= p * C else 1.0
-    if p == 0 or C == 0:  # nothing can be forfeited, so everyone above r joins
+        return 0.0 if (1 - p) * mean_gain >= cost else 1.0
+    if cost == 0:  # joining costs nothing, so everyone above r joins
         return r
 
     def break_even(c):
-        return (1 - p) * expected_surplus(c, n, p, c, r) - p * C
+        return (1 - p) * expected_surplus(c, n, p, c, r) - cost
 
     return 1.0 if break_even(1.0) < 0 else brentq(break_even, r, 1.0, xtol=1e-9)
 
