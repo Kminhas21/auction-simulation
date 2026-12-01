@@ -45,8 +45,7 @@ def _read(path):
 
 def _legend_below(fig, ax, ncol):
     """One shared legend under the panels, so it never covers data."""
-    fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=ncol,
-               bbox_to_anchor=(0.5, -0.08))
+    fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncol=ncol)
 
 
 def _save(fig, out_dir, name):
@@ -68,7 +67,11 @@ def f1_safe_window(rows, out_dir, label):
         ceiling = [nan if windows[(n, p)]["C_max"] is None else windows[(n, p)]["C_max"] for p in ps]
         ax.fill_between(ps, floor, ceiling, where=[not windows[(n, p)]["empty"] for p in ps],
                         color=SERIES[2], alpha=0.25, linewidth=0, label="safe window")
-        ax.plot(ps, floor, color=SERIES[0], marker="o", markersize=2.5, label="floor C* (deters shill)")
+        ax.plot(ps, floor, color=SERIES[0], label="floor C* (deters shill)")
+        # a floor point with no neighbour draws no line, so give it a dot
+        alone = [i for i, c in enumerate(floor) if c == c
+                 and all(not (0 <= j < len(floor)) or floor[j] != floor[j] for j in (i - 1, i + 1))]
+        ax.plot([ps[i] for i in alone], [floor[i] for i in alone], "o", color=SERIES[0], markersize=4)
         ax.plot(ps, ceiling, color=SERIES[1], label="ceiling C_max (keeps bidders)")
         if p_max[n] is not None:
             ax.axvline(p_max[n], color=MUTED, linestyle="--", linewidth=1)
@@ -101,23 +104,25 @@ def f2_shill_curves(rows, out_dir, label):
 
 
 def f4_revenue_and_joiners(rows, out_dir, label, p=0.1):
-    """Hollow markers flag undeterred cells: their revenue holds only if bidders
-    trusted the auctioneer not to shill (SPEC §2.6)."""
+    """Solid where the shill is deterred; dashed where it still pays, so those
+    numbers hold only if bidders trusted the auctioneer not to shill (SPEC §2.6)."""
     fig, (rev_ax, join_ax) = plt.subplots(1, 2, figsize=(7, 3), layout="constrained")
     if not any(abs(r["p"] - p) < 1e-9 for r in rows):
         raise ValueError(f"p = {p} is not in the results grid")
+    nan = float("nan")
     for color, n in zip(SERIES, sorted({int(r["n"]) for r in rows})):
         pts = sorted((r for r in rows if r["n"] == n and abs(r["p"] - p) < 1e-9), key=lambda r: r["C"])
-        undeterred = [r for r in pts if not r["deterred"]]
+        Cs = [r["C"] for r in pts]
         for ax, key in ((rev_ax, "revenue"), (join_ax, "mean_joiners")):
-            ax.plot([r["C"] for r in pts], [r[key] for r in pts], color=color, label=f"n = {n}")
-            ax.plot([r["C"] for r in undeterred], [r[key] for r in undeterred], "o", markersize=4,
-                    markerfacecolor="white", markeredgecolor=color, linestyle="none")
-    rev_ax.plot([], [], "o", markerfacecolor="white", markeredgecolor=MUTED,
-                label="undeterred (if bidders trusted)")
+            # dashed underneath everywhere, solid drawn over the deterred stretch
+            ax.plot(Cs, [r[key] for r in pts], color=color, linestyle="--")
+            ax.plot(Cs, [r[key] if r["deterred"] else nan for r in pts], color=color,
+                    label=f"n = {n}")
+    rev_ax.plot([], [], color=MUTED, label="solid: shill deterred")
+    rev_ax.plot([], [], color=MUTED, linestyle="--", label="dashed: shill pays (if bidders trusted)")
     rev_ax.set(xlabel="deposit C", ylabel="expected revenue")
     join_ax.set(xlabel="deposit C", ylabel="expected joiners")
-    _legend_below(fig, rev_ax, ncol=4)
+    _legend_below(fig, rev_ax, ncol=3)
     fig.suptitle(f"Revenue and participation at p = {p:g} ({label} participation)")
     _save(fig, out_dir, f"f4_{label}")
 
