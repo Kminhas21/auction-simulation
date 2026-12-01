@@ -32,7 +32,8 @@ plt.rcParams.update({
 
 
 def _read(path):
-    """CSV rows with numbers as floats and True/False as bools."""
+    """CSV rows with numbers as floats and True/False as bools (an empty field
+    would raise ValueError: the writers never leave one)."""
     def parse(x):
         return x == "True" if x in ("True", "False") else float(x)
     with open(path, newline="") as f:
@@ -64,7 +65,7 @@ def f1_safe_window(rows, out_dir, label):
         ceiling = [nan if windows[(n, p)]["C_max"] is None else windows[(n, p)]["C_max"] for p in ps]
         ax.fill_between(ps, floor, ceiling, where=[not windows[(n, p)]["empty"] for p in ps],
                         color=SERIES[2], alpha=0.25, linewidth=0, label="safe window")
-        ax.plot(ps, floor, color=SERIES[0], label="floor C* (deters shill)")
+        ax.plot(ps, floor, color=SERIES[0], marker="o", markersize=2.5, label="floor C* (deters shill)")
         ax.plot(ps, ceiling, color=SERIES[1], label="ceiling C_max (keeps bidders)")
         if p_max[n] is not None:
             ax.axvline(p_max[n], color=MUTED, linestyle="--", linewidth=1)
@@ -80,6 +81,7 @@ def f1_safe_window(rows, out_dir, label):
 
 def f2_shill_curves(rows, out_dir, label):
     ps = sorted({r["p"] for r in rows})
+    assert len({r["C"] for r in rows}) <= len(SERIES), "F2 shows at most three deposits"
     fig, axes = plt.subplots(1, len(ps), figsize=(3.4 * len(ps), 3), sharey=True, squeeze=False,
                              layout="constrained")
     for ax, p in zip(axes[0], ps):
@@ -96,15 +98,23 @@ def f2_shill_curves(rows, out_dir, label):
 
 
 def f4_revenue_and_joiners(rows, out_dir, label, p=0.1):
+    """Hollow markers flag undeterred cells: their revenue holds only if bidders
+    trusted the auctioneer not to shill (SPEC §2.6)."""
     fig, (rev_ax, join_ax) = plt.subplots(1, 2, figsize=(7, 3), layout="constrained")
+    if not any(abs(r["p"] - p) < 1e-9 for r in rows):
+        raise ValueError(f"p = {p} is not in the results grid")
     for color, n in zip(SERIES, sorted({int(r["n"]) for r in rows})):
         pts = sorted((r for r in rows if r["n"] == n and abs(r["p"] - p) < 1e-9), key=lambda r: r["C"])
-        Cs = [r["C"] for r in pts]
-        rev_ax.plot(Cs, [r["revenue"] for r in pts], color=color, label=f"n = {n}")
-        join_ax.plot(Cs, [r["mean_joiners"] for r in pts], color=color, label=f"n = {n}")
+        undeterred = [r for r in pts if not r["deterred"]]
+        for ax, key in ((rev_ax, "revenue"), (join_ax, "mean_joiners")):
+            ax.plot([r["C"] for r in pts], [r[key] for r in pts], color=color, label=f"n = {n}")
+            ax.plot([r["C"] for r in undeterred], [r[key] for r in undeterred], "o", markersize=4,
+                    markerfacecolor="white", markeredgecolor=color, linestyle="none")
+    rev_ax.plot([], [], "o", markerfacecolor="white", markeredgecolor=MUTED,
+                label="undeterred (if bidders trusted)")
     rev_ax.set(xlabel="deposit C", ylabel="expected revenue")
     join_ax.set(xlabel="deposit C", ylabel="expected joiners")
-    _legend_below(fig, rev_ax, ncol=3)
+    _legend_below(fig, rev_ax, ncol=4)
     fig.suptitle(f"Revenue and participation at p = {p:g} ({label} participation)")
     _save(fig, out_dir, f"f4_{label}")
 
