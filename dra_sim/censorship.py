@@ -8,9 +8,13 @@ seeing the reveals the auctioneer picks the subset to censor, and whether to
 reveal its shill, that pays it most. We try every subset (2^n, fine for n <= 5).
 """
 
+from pathlib import Path
+
 import numpy as np
 
-from dra_sim.shill import shill_payoff
+from dra_sim.cell import draw
+from dra_sim.shill import CHUNK, S_GRID, honest_payoff, shill_payoff
+from dra_sim.sweeps import _write
 
 NO_SHILL = -1.0  # a "shill" below every bid and the reserve changes nothing
 
@@ -27,3 +31,58 @@ def best_censored_payoff(bids, revealed, failed, s, C, r, forfeit_to):
                               failed=failed + censored.sum(axis=1), forfeit_to=forfeit_to)
         best = payoff if best is None else np.maximum(best, payoff)
     return best
+
+
+STRATEGIES = ("honest", "shill", "censor", "shill+censor")
+REGIMES = ("burn", "auctioneer", "winner")
+
+
+def _mean_se(total, total_sq, T):
+    mean = total / T
+    return mean, np.sqrt(np.maximum(total_sq - T * mean**2, 0) / (T - 1) / T)
+
+
+def strategy_payoffs(n, p, C, config, forfeit_to):
+    """Mean auctioneer payoff (and s.e.) of each strategy, on the same auctions,
+    with everyone joining so every regime faces the same bidders (F5):
+      honest        run the auction straight.
+      shill         best blind shill bid s, no censorship.
+      censor        no shill; censor the best subset of reveals.
+      shill+censor  best blind shill s, then censor the best subset.
+    """
+    values, fail_draws = draw(n, config)  # same auctions for every regime
+    revealed = fail_draws >= p
+    failed = (~revealed).sum(axis=1)
+    r, S = config.r, S_GRID[:, None]
+    sums = {k: 0.0 for k in STRATEGIES}
+    sqs = {k: 0.0 for k in STRATEGIES}
+    for start in range(0, len(values), CHUNK):
+        v, rev, k = (a[start : start + CHUNK] for a in (values, revealed, failed))
+        payoffs = {
+            "honest": honest_payoff(v, rev, k, C, r, forfeit_to),
+            "shill": shill_payoff(v, rev, S, C, r, k, forfeit_to),
+            "censor": best_censored_payoff(v, rev, k, NO_SHILL, C, r, forfeit_to),
+            "shill+censor": best_censored_payoff(v, rev, k, S, C, r, forfeit_to),
+        }
+        for name, x in payoffs.items():
+            sums[name] = sums[name] + x.sum(axis=-1)
+            sqs[name] = sqs[name] + (x**2).sum(axis=-1)
+    out = {}
+    for name in STRATEGIES:
+        mean, se = _mean_se(sums[name], sqs[name], len(values))
+        best = int(np.argmax(mean)) if np.ndim(mean) else ()  # best blind shill bid
+        out[name] = (float(mean[best]), float(se[best]))
+    return out
+
+
+def forfeit_sweep(config, n=3, p=0.1, C_values=None, out_dir="results"):
+    """F5 data: payoff of each strategy under each forfeit regime, per deposit."""
+    C_values = tuple(np.round(np.arange(0, 1.0001, 0.1), 2)) if C_values is None else C_values
+    rows = []
+    for regime in REGIMES:
+        for C in C_values:
+            for name, (payoff, se) in strategy_payoffs(n, p, C, config, regime).items():
+                rows.append({"regime": regime, "C": float(C), "strategy": name, "payoff": payoff, "se": se})
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    _write(Path(out_dir) / "f5_payoffs.csv", rows)
+    return rows

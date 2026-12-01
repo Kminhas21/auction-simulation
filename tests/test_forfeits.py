@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from dra_sim.auction import revenue
-from dra_sim.censorship import NO_SHILL, best_censored_payoff
+from dra_sim.censorship import NO_SHILL, STRATEGIES, best_censored_payoff, forfeit_sweep
 from dra_sim.config import Config
 from dra_sim.shill import shill_check, shill_payoff
 
@@ -94,3 +94,17 @@ def test_paying_the_winner_makes_a_bigger_deposit_a_bigger_prize_for_the_shill()
     assert not large.deterred
     assert large.max_profit > small.max_profit + 2 * (large.se.max() + small.se.max())
     assert shill_check(2, 0.1, 1.0, Config(trials=20_000)).max_profit < large.max_profit  # burn
+
+
+def test_forfeit_sweep_writes_every_regime_and_strategy(tmp_path):
+    config = Config(trials=1_000)
+    rows = forfeit_sweep(config, n=3, p=0.1, C_values=(0.0, 0.5), out_dir=tmp_path)
+    text = (tmp_path / "f5_payoffs.csv").read_text().splitlines()
+    assert text[0] == "regime,C,strategy,payoff,se" and len(text) == 1 + 3 * 2 * 4
+    by = {(r["regime"], r["C"], r["strategy"]): r["payoff"] for r in rows}
+    for regime in ("burn", "auctioneer", "winner"):
+        for C in (0.0, 0.5):
+            honest, shill, censor, both = (by[(regime, C, s)] for s in STRATEGIES)
+            # each strategy can always fall back to the simpler one on the same auctions
+            assert censor >= honest - 1e-12 and both >= max(shill, censor) - 1e-12
+    assert by[("burn", 0.5, "censor")] == pytest.approx(by[("burn", 0.5, "honest")])
