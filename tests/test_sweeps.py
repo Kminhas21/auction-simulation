@@ -1,7 +1,7 @@
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.sweeps import large_n_sweep, run_cell, summarize, sweep
+from dra_sim.sweeps import large_n_sweep, run_cell, summarize, sweep, write_p_max
 
 
 def test_reserve_sized_deposit_without_failures_is_deterred_and_keeps_everyone():
@@ -97,3 +97,10 @@ def test_large_n_sweep_runs_both_timings_within_budget(tmp_path):
     for timing in ("interim", "ex_ante"):
         assert (tmp_path / timing / "large_n" / "phase1.csv").exists()
         assert {r["n"] for r in rows[timing]} == {4}
+
+
+def test_p_max_per_n_is_written_to_csv(tmp_path):
+    rows = [row(2, 0.0, 0.5, True, True), row(2, 0.1, 0.5, True, False),
+            row(10, 0.0, 0.5, True, True), row(10, 0.1, 0.5, True, True)]
+    write_p_max(rows, tmp_path / "p_max.csv")
+    assert (tmp_path / "p_max.csv").read_text().splitlines() == ["n,p_max", "2,0.1", "10,"]

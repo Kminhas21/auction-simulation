@@ -160,3 +160,9 @@ def large_n_sweep(config, n_values=(10, 20, 50), budget_minutes=30, estimator=_e
         out = Path(root) / timing / "large_n"
         rows[timing] = sweep(replace(config, participation_timing=timing), n_values, out, workers)
     return rows, f"large-n run done (estimate was {total:.1f} min)"
+
+
+def write_p_max(rows, path):
+    """Breaking point p_max per n (blank when the window never closes on the grid)."""
+    _, p_max = summarize(rows)
+    _write(Path(path), [{"n": int(n), "p_max": p} for n, p in sorted(p_max.items())])
