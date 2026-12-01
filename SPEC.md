@@ -157,7 +157,7 @@ Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is
 
 ## 5. Outputs
 
-All results → `results/*.csv` (one row per cell: n, p, C, T, v̂, mean joiners, revenue, best s, max shill profit, deterred, participation_ok, runtime_s). Figures → `figures/*.pdf` + `.png`, generated only from the CSVs (no re-simulation in plotting code).
+All results → `results/<timing>/` with one folder per participation timing (`interim`, `ex_ante`; §2.6b): `phase1.csv` (one row per cell: n, p, C, v̂, mean joiners, revenue, revenue s.e., best s, max shill profit, deterred, participation_ok; identical for the same seed), `timing.csv` (n, p, C, runtime_s; varies run to run, so kept apart), `f2_curves.csv` (n, p, C, s, profit, s.e. for F2). Figures → `figures/*.pdf` + `.png`, generated only from the CSVs (no re-simulation in plotting code).
 
 | # | Figure | Phase |
 |---|---|---|
@@ -173,7 +173,7 @@ All results → `results/*.csv` (one row per cell: n, p, C, T, v̂, mean joiners
 
 ## 6. Pilot timing gate (before any large-n run)
 
-1. Run Phase 1 at n ∈ {2, 3, 5}, 20k trials, full p × C grid. Log wall time per cell to `results/timing.csv`.
+1. Run Phase 1 at n ∈ {2, 3, 5}, 20k trials, full p × C grid. Log wall time per cell to `results/<timing>/timing.csv`.
 2. Fit time ≈ a · n · trials · |s-grid| per cell; print an estimate for n ∈ {10, 20, 50} at 100k trials.
 3. If the estimate is < 30 min total, run the large-n sweep and report it; otherwise **stop and report the estimate to Kabir** and wait for his go-ahead.
 
