@@ -41,7 +41,8 @@ def run_cell(n, p, C, config):
 def summarize(rows):
     """Safe window per (n, p) and breaking point p_max per n (SPEC §2.7).
 
-    C_star = smallest deposit that is deterred; C_max = largest deposit with
+    C_star = smallest deposit that is deterred while someone still joins (an
+    empty auction trivially has no profitable shill, which deters nothing); C_max = largest deposit with
     participation_ok (None if there is none). The window is empty when no
     deposit is both; p_max is the smallest p with an empty window.
     """
@@ -50,7 +51,7 @@ def summarize(rows):
         cells.setdefault((r["n"], r["p"]), []).append(r)
     windows = {}
     for key, group in cells.items():
-        deterred = [r["C"] for r in group if r["deterred"]]
+        deterred = [r["C"] for r in group if r["deterred"] and r["mean_joiners"] > 0]
         ok = [r["C"] for r in group if r["participation_ok"]]
         windows[key] = {
             "C_star": min(deterred, default=None),

@@ -15,8 +15,9 @@ def test_no_deposit_invites_a_shill():
     assert not row["deterred"] and row["max_shill_profit"] > 0 and 0.5 < row["best_s"] < 1
 
 
-def row(n, p, C, deterred, ok):
-    return {"n": n, "p": p, "C": C, "deterred": deterred, "participation_ok": ok}
+def row(n, p, C, deterred, ok, joiners=1.0):
+    return {"n": n, "p": p, "C": C, "deterred": deterred, "participation_ok": ok,
+            "mean_joiners": joiners}
 
 
 def test_summary_finds_window_edges_and_breaking_point():
@@ -32,6 +33,12 @@ def test_summary_finds_window_edges_and_breaking_point():
     assert windows[(2, 0.0)] == {"C_star": 0.5, "C_max": 1.0, "empty": False}
     assert windows[(2, 0.1)] == {"C_star": 0.5, "C_max": 0.0, "empty": True}
     assert p_max == {2: 0.1, 3: None}
+
+
+def test_deposit_that_empties_the_auction_is_not_a_floor():
+    """With nobody joining no shill can profit, but that deposit deters nothing."""
+    windows, _ = summarize([row(2, 0.4, 0.5, False, False), row(2, 0.4, 1.0, True, False, joiners=0.0)])
+    assert windows[(2, 0.4)]["C_star"] is None
 
 
 def test_never_deterred_cell_has_no_floor_and_an_empty_window():
