@@ -79,8 +79,9 @@ def shill_check(n, p, C, config, cutoff=None):
 
     Profit at s = mean(payoff with shill at s - honest payoff), same auctions
     for every s. The cell is deterred when no s earns a profit that is
-    statistically above zero (profit <= 2 standard errors): Monte Carlo noise
-    alone must not count as a profitable shill.
+    statistically above zero (profit <= config.deter_z = 3 standard errors):
+    Monte Carlo noise alone must not count as a profitable shill. 3, not 2,
+    because ~200 shill bids are tested per cell (ADR-0003).
     """
     cutoff = config.r if cutoff is None else cutoff
     values, fail_draws = draw(n, config)
@@ -100,4 +101,4 @@ def shill_check(n, p, C, config, cutoff=None):
     profit = total / T
     se = np.sqrt(np.maximum(total_sq - T * profit**2, 0) / (T - 1) / T)
     best = int(np.argmax(profit))
-    return ShillResult(profit, se, S_GRID[best], profit[best], bool(np.all(profit <= 2 * se)))
+    return ShillResult(profit, se, S_GRID[best], profit[best], bool(np.all(profit <= config.deter_z * se)))

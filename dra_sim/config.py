@@ -24,6 +24,7 @@ class Config:
     delta: float = 0.05
     participation_timing: str = "interim"  # or "ex_ante" (ADR-0002): join before seeing v
     forfeit_to: str = "burn"  # Phase 2: or "auctioneer" / "winner" (ADR-0001)
+    deter_z: float = 3.0     # deterred iff every shill profit <= deter_z s.e. (ADR-0003)
     seed: int = 2026         # common random numbers across all grid cells
     trials: int = 20_000     # auctions per cell (pilot; final runs use 100_000)
     n_values: tuple = (2, 3, 5)

@@ -71,8 +71,9 @@ def test_zero_deposit_lets_a_shill_profit():
 
 def test_single_bidder_threshold_is_the_reserve():
     # SPEC §7 check 2: profit = (s - 0.5)(1 - s - min(C, 0.5)) => C* = 0.5 exactly
-    # one grid step (+ float slack); the 2-s.e. rule measures 0.48 at 100k-400k trials
-    assert deterrence_threshold(1, 0.0, BIG) == pytest.approx(0.5, abs=0.02 + 1e-9)
+    # two grid steps (+ float slack): the 3-s.e. rule measures 0.46 at 100k trials,
+    # a known downward bias (ADR-0003)
+    assert deterrence_threshold(1, 0.0, BIG) == pytest.approx(0.5, abs=0.04 + 1e-9)
 
 
 @pytest.mark.parametrize("n", [2, 3, 5])
@@ -94,3 +95,11 @@ def test_free_reserve_shill_profit_matches_closed_form(n, p, C):
     expected = (S_GRID[i] - config.r) * n * q * (1 - q) ** (n - 1)
     assert result.profit[i] == pytest.approx(expected, abs=3 * result.se[i])
     assert not result.deterred
+
+
+def test_a_shill_tied_with_the_reserve_is_not_a_false_alarm():
+    # Seed 2026, n = 3, everyone joins: a shill at s = 0.505 earns ~0 in theory
+    # (r = 0.5 is the revenue-best reserve) but measured 2.01 s.e. by luck.
+    # With ~200 shill bids tested per cell, the bar is 3 s.e. (ADR-0003).
+    result = shill_check(3, 0.05, 0.6, Config(trials=100_000), cutoff=0.0)
+    assert result.deterred
