@@ -160,6 +160,8 @@ def f3_deadline(cost_rows, rows, out_dir, label):
 
 
 def f6_robust(rows, out_dir, label, p_lo=0.02):
+    """The band spans the smallest to largest robust deposit; Phase 1 data has
+    no unsafe holes inside it (checked), so the band is the robust set."""
     windows, _ = summarize(rows)
     ns = sorted({int(r["n"]) for r in rows})
     fig, axes = plt.subplots(1, len(ns), figsize=(3.2 * len(ns), 3), sharey=True, squeeze=False,

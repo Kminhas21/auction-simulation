@@ -64,8 +64,12 @@ def run_phase1(args):
                     print(f"   p={p:<4} C*={w['C_star']}  C_max={w['C_max']}  empty={w['empty']}")
         p_lo, p_hi = 0.02, 0.10  # SPEC Phase 3 default interval
         for n in n_values:
-            robust = robust_window(rows, n, p_lo, p_hi)
-            span = f"C in [{robust[0]}, {robust[-1]}]" if robust else "empty"
+            try:
+                robust = robust_window(rows, n, p_lo, p_hi)
+            except ValueError:  # custom p_grid with no point in the interval
+                print(f"   n={n}: robust window n/a (no grid p in [{p_lo}, {p_hi}])")
+                continue
+            span = f"C in [{robust[0]}, {robust[-1]}] ({len(robust)} deposits)" if robust else "empty"
             print(f"   n={n}: robust window for p in [{p_lo}, {p_hi}]: {span}; "
                   f"robust breaking point p_hi = {robust_breaking_point(rows, n, p_lo)}")
         deadline_rows = deadline_sweep(config, n_values, out_dir=out_dir)
