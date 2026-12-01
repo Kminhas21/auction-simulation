@@ -39,6 +39,12 @@ def _read(path):
         return [{k: parse(v) for k, v in row.items()} for row in csv.DictReader(f)]
 
 
+def _legend_below(fig, ax, ncol):
+    """One shared legend under the panels, so it never covers data."""
+    fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=ncol,
+               bbox_to_anchor=(0.5, -0.08))
+
+
 def _save(fig, out_dir, name):
     out_dir.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
@@ -49,7 +55,8 @@ def _save(fig, out_dir, name):
 def f1_safe_window(rows, out_dir, label):
     windows, p_max = summarize(rows)
     ns = sorted({int(r["n"]) for r in rows})
-    fig, axes = plt.subplots(1, len(ns), figsize=(3.2 * len(ns), 3), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(1, len(ns), figsize=(3.2 * len(ns), 3), sharey=True, squeeze=False,
+                             layout="constrained")
     nan = float("nan")
     for ax, n in zip(axes[0], ns):
         ps = sorted(p for (m, p) in windows if m == n)
@@ -66,14 +73,15 @@ def f1_safe_window(rows, out_dir, label):
         ax.set_title(f"n = {n}")
         ax.set_xlabel("reveal failure rate p")
     axes[0][0].set_ylabel("deposit C")
-    axes[0][0].legend(loc="lower left")
+    _legend_below(fig, axes[0][0], ncol=3)
     fig.suptitle(f"Safe deposit window ({label} participation)")
     _save(fig, out_dir, f"f1_{label}")
 
 
 def f2_shill_curves(rows, out_dir, label):
     ps = sorted({r["p"] for r in rows})
-    fig, axes = plt.subplots(1, len(ps), figsize=(3.4 * len(ps), 3), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(1, len(ps), figsize=(3.4 * len(ps), 3), sharey=True, squeeze=False,
+                             layout="constrained")
     for ax, p in zip(axes[0], ps):
         ax.axhline(0, color=MUTED, linewidth=0.8)
         for color, C in zip(SERIES, sorted({r["C"] for r in rows})):
@@ -82,13 +90,13 @@ def f2_shill_curves(rows, out_dir, label):
         ax.set_title(f"p = {p:g}")
         ax.set_xlabel("shill bid s")
     axes[0][0].set_ylabel("expected shill profit")
-    axes[0][0].legend(loc="lower left")
+    _legend_below(fig, axes[0][0], ncol=3)
     fig.suptitle(f"Shill profit, n = {int(rows[0]['n'])} ({label} participation)")
     _save(fig, out_dir, f"f2_{label}")
 
 
 def f4_revenue_and_joiners(rows, out_dir, label, p=0.1):
-    fig, (rev_ax, join_ax) = plt.subplots(1, 2, figsize=(7, 3))
+    fig, (rev_ax, join_ax) = plt.subplots(1, 2, figsize=(7, 3), layout="constrained")
     for color, n in zip(SERIES, sorted({int(r["n"]) for r in rows})):
         pts = sorted((r for r in rows if r["n"] == n and abs(r["p"] - p) < 1e-9), key=lambda r: r["C"])
         Cs = [r["C"] for r in pts]
@@ -96,9 +104,8 @@ def f4_revenue_and_joiners(rows, out_dir, label, p=0.1):
         join_ax.plot(Cs, [r["mean_joiners"] for r in pts], color=color, label=f"n = {n}")
     rev_ax.set(xlabel="deposit C", ylabel="expected revenue")
     join_ax.set(xlabel="deposit C", ylabel="expected joiners")
-    rev_ax.legend()
+    _legend_below(fig, rev_ax, ncol=3)
     fig.suptitle(f"Revenue and participation at p = {p:g} ({label} participation)")
-    fig.tight_layout()
     _save(fig, out_dir, f"f4_{label}")
 
 
