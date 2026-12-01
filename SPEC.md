@@ -150,7 +150,7 @@ Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is
 ### Phase 3 — uncertain p (COMMITTED, no new simulation)
 
 - p known only to lie in [p_lo, p_hi] (default [0.02, 0.10]; sweep width).
-- Robust window: C ≥ max_{p ∈ [p_lo, p_hi]} C*(p) and participation_ok at p_hi — computed from the Phase 1 CSV rows, no new simulation.
+- Robust window: C ≥ max_{p ∈ [p_lo, p_hi]} C*(p) and participation_ok at p_hi — computed from the Phase 1 CSV rows, no new simulation. Implemented exactly as the deposits that are safe at every grid p in [p_lo, p_hi] (same as the formula when each window is an interval). Robust breaking point = smallest p_hi with no robust deposit.
 - Figure 6: known-p window vs robust window. Adaptive learning of p = future work only (do not build).
 
 ---
