@@ -1,7 +1,7 @@
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.sweeps import run_cell, summarize, sweep
+from dra_sim.sweeps import large_n_sweep, run_cell, summarize, sweep
 
 
 def test_reserve_sized_deposit_without_failures_is_deterred_and_keeps_everyone():
@@ -82,3 +82,18 @@ def test_empty_auction_is_never_a_safe_window():
     windows, _ = summarize([row(2, 1.0, 0.0, True, True, joiners=1.0),  # joins, never arrives
                             row(2, 1.0, 0.5, True, True, joiners=0.0)])
     assert windows[(2, 1.0)]["empty"] and windows[(2, 1.0)]["C_star"] is None
+
+
+def test_large_n_sweep_stops_when_the_estimate_exceeds_the_budget(tmp_path):
+    slow = lambda config, n_values: {n: 20.0 for n in n_values}  # 20 min per n per timing
+    rows, message = large_n_sweep(TINY, n_values=(10,), budget_minutes=30, estimator=slow, root=tmp_path)
+    assert rows is None and "40" in message and "30" in message
+    assert not any(tmp_path.iterdir())  # nothing was run or written
+
+
+def test_large_n_sweep_runs_both_timings_within_budget(tmp_path):
+    fast = lambda config, n_values: {n: 0.01 for n in n_values}
+    rows, _ = large_n_sweep(TINY, n_values=(4,), budget_minutes=30, estimator=fast, root=tmp_path, workers=1)
+    for timing in ("interim", "ex_ante"):
+        assert (tmp_path / timing / "large_n" / "phase1.csv").exists()
+        assert {r["n"] for r in rows[timing]} == {4}

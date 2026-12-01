@@ -139,3 +139,24 @@ def estimate_large_n(config, n_values=(10, 20, 50), final_trials=100_000, worker
         per_cell = sum(r["runtime_s"] for r in rows) / len(rows)
         minutes[n] = per_cell * cells / workers / 60
     return minutes
+
+
+def _estimate_at_own_trials(config, n_values):
+    return estimate_large_n(config, n_values, final_trials=config.trials)
+
+
+def large_n_sweep(config, n_values=(10, 20, 50), budget_minutes=30, estimator=_estimate_at_own_trials,
+                  root="results", workers=None):
+    """Timing gate, then the large-n grid (SPEC §6): estimate the run time for
+    both participation timings first; over budget, run nothing and say so.
+    Otherwise write results/<timing>/large_n/phase1.csv for each timing.
+    Returns ({timing: rows} or None, message)."""
+    total = 2 * sum(estimator(config, n_values).values())  # interim + ex_ante
+    if total > budget_minutes:
+        return None, (f"large-n estimate {total:.0f} min > budget {budget_minutes} min: "
+                      "not run, ask Kabir")
+    rows = {}
+    for timing in ("interim", "ex_ante"):
+        out = Path(root) / timing / "large_n"
+        rows[timing] = sweep(replace(config, participation_timing=timing), n_values, out, workers)
+    return rows, f"large-n run done (estimate was {total:.1f} min)"
