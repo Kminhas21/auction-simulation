@@ -61,8 +61,12 @@ def solve_cutoff(n, p, C, config):
 
     Ex-ante timing (ADR-0002): bidders choose before seeing their value, so all
     face the same average gain E[u(V)] = integral of u(v) over [r, 1] (rivals
-    all join; values below r never win). Everyone joins (cutoff 0) iff
-    (1 - p) * E[u(V)] >= p * C, otherwise nobody does (cutoff 1).
+    all join; a joiner whose value turns out below r still risks the forfeit
+    but never wins, so u = 0 there). Everyone joins (cutoff 0) iff
+    (1 - p) * E[u(V)] >= p * C, otherwise nobody does (cutoff 1). This is a
+    cliff: revenue drops from full to zero at that one deposit. Past it,
+    "nobody joins" is the outcome we pick, not a strict equilibrium (a lone
+    joiner facing no rivals would gain more); see ADR-0002.
     """
     r = config.r
     if config.participation_timing == "ex_ante":
