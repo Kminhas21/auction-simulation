@@ -103,7 +103,7 @@ An auction is credible when no cheating the bidders cannot detect earns the auct
 _Avoid_: trustworthy, secure (credibility is not secrecy of bids)
 
 **Deterrence threshold (C\*)**:
-The smallest deposit at which no shill bid is profitable while someone still joins (emptying the auction deters nothing).
+The smallest deposit at which no shill bid is profitable while some joiner's reveal can still arrive (an auction with no arriving bids deters nothing).
 _Avoid_: minimum collateral
 
 **Participation ceiling (C_max)**:

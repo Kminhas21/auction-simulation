@@ -38,18 +38,24 @@ def run_cell(n, p, C, config):
     }
 
 
+def has_bidders(row):
+    """Some joiner's reveal can arrive: expected revealed joiners > 0. An
+    auction where nobody joins, or (at p = 1) nobody's reveal ever arrives,
+    trivially has no profitable shill and passes the revenue rule (0 >= 0),
+    but it is not a working auction."""
+    return row["mean_joiners"] * (1 - row["p"]) > 0
+
+
 def is_safe(row):
     """A deposit is safe when it deters the shill and keeps participation_ok
-    while someone still joins: an empty auction trivially has no profitable
-    shill (and, at p = 1, passes the revenue rule with 0 >= 0), but it is not
-    a working auction."""
-    return row["deterred"] and row["participation_ok"] and row["mean_joiners"] > 0
+    in a working auction (has_bidders)."""
+    return row["deterred"] and row["participation_ok"] and has_bidders(row)
 
 
 def summarize(rows):
     """Safe window per (n, p) and breaking point p_max per n (SPEC §2.7).
 
-    C_star = smallest deposit that is deterred while someone still joins;
+    C_star = smallest deposit that is deterred in a working auction (has_bidders);
     C_max = largest deposit with participation_ok (None if there is none).
     The window is empty when no deposit is safe (is_safe); p_max is the
     smallest p with an empty window.
@@ -59,7 +65,7 @@ def summarize(rows):
         cells.setdefault((r["n"], r["p"]), []).append(r)
     windows = {}
     for key, group in cells.items():
-        deterred = [r["C"] for r in group if r["deterred"] and r["mean_joiners"] > 0]
+        deterred = [r["C"] for r in group if r["deterred"] and has_bidders(r)]
         ok = [r["C"] for r in group if r["participation_ok"]]
         windows[key] = {
             "C_star": min(deterred, default=None),

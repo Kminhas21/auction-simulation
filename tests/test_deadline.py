@@ -50,7 +50,7 @@ def test_shill_deposit_pays_no_lock_up_cost():
 
 def test_window_width_counts_safe_deposits_per_deadline():
     def row(T, C, deterred, ok, joiners=1.0):
-        return {"n": 2, "T": T, "C": C, "deterred": deterred, "participation_ok": ok,
+        return {"n": 2, "T": T, "p": 0.1, "C": C, "deterred": deterred, "participation_ok": ok,
                 "mean_joiners": joiners}
 
     rows = [
