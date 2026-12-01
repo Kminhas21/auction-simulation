@@ -103,4 +103,13 @@ def test_p_max_per_n_is_written_to_csv(tmp_path):
     rows = [row(2, 0.0, 0.5, True, True), row(2, 0.1, 0.5, True, False),
             row(10, 0.0, 0.5, True, True), row(10, 0.1, 0.5, True, True)]
     write_p_max(rows, tmp_path / "p_max.csv")
-    assert (tmp_path / "p_max.csv").read_text().splitlines() == ["n,p_max", "2,0.1", "10,"]
+    assert (tmp_path / "p_max.csv").read_text().splitlines() == ["n,p_max,note", "2,0.1,", "10,,"]
+
+
+def test_window_empty_without_failures_is_reported_as_a_grid_limit(tmp_path):
+    # n = 20: no deposit up to the top of the C grid deters the shill even at
+    # p = 0, so the floor C* lies above the grid; that is not a breaking point
+    rows = [row(20, 0.0, 1.0, False, True), row(20, 0.1, 1.0, False, True)]
+    write_p_max(rows, tmp_path / "p_max.csv")
+    assert (tmp_path / "p_max.csv").read_text().splitlines() == [
+        "n,p_max,note", "20,,C* above C grid (max 1.0)"]

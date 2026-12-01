@@ -163,6 +163,21 @@ def large_n_sweep(config, n_values=(10, 20, 50), budget_minutes=30, estimator=_e
 
 
 def write_p_max(rows, path):
-    """Breaking point p_max per n (blank when the window never closes on the grid)."""
+    """Breaking point p_max per n (blank when the window never closes on the grid).
+
+    A window already empty at the smallest p (no failures) is not a breaking
+    point: there the floor C* lies above the top of the C grid, so p_max is
+    left blank and the note says so. Returns the written rows.
+    """
     _, p_max = summarize(rows)
-    _write(Path(path), [{"n": int(n), "p_max": p} for n, p in sorted(p_max.items())])
+    p_min = {}
+    for r in rows:
+        p_min[r["n"]] = min(p_min.get(r["n"], r["p"]), r["p"])
+    top_C = max(r["C"] for r in rows)
+    out = []
+    for n, p in sorted(p_max.items()):
+        off_grid = p is not None and p == p_min[n]
+        out.append({"n": int(n), "p_max": None if off_grid else p,
+                    "note": f"C* above C grid (max {float(top_C)})" if off_grid else ""})
+    _write(Path(path), out)
+    return out

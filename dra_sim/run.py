@@ -106,9 +106,11 @@ def run_phase1(args):
         if large is not None:
             for timing, large_rows in large.items():
                 base_rows = _read(f"results/{timing}/phase1.csv")
-                write_p_max(base_rows + large_rows, f"results/{timing}/p_max.csv")
-                _, p_max = summarize(large_rows)
-                print(f"[{timing}] large n p_max: {p_max}")
+                written = write_p_max(base_rows + large_rows, f"results/{timing}/p_max.csv")
+                large_ns = {r["n"] for r in large_rows}
+                for r in written:
+                    if r["n"] in large_ns:
+                        print(f"[{timing}] n={r['n']}: p_max = {r['p_max']} {r['note']}")
 
 
 
