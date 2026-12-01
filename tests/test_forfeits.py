@@ -7,6 +7,8 @@ deposits were forfeited, reserve 0.5.
 import numpy as np
 import pytest
 
+from dra_sim.auction import revenue
+from dra_sim.censorship import NO_SHILL, best_censored_payoff
 from dra_sim.shill import shill_payoff
 
 BIDS = np.array([[0.9, 0.7]])
@@ -44,3 +46,36 @@ def test_auctioneer_payoff_by_forfeit_regime(forfeit_to, s, C, k, expected):
 def test_no_real_bid_above_reserve_by_regime(forfeit_to, s, expected):
     got = shill_payoff(LOW, BOTH, s, 0.3, r=0.5, failed=np.array([3]), forfeit_to=forfeit_to)
     assert got.tolist() == pytest.approx([expected])
+
+
+# Censorship (SPEC Phase 2): after seeing the reveals, the auctioneer may block
+# any subset of honest reveals; a blocked reveal counts as a failure (forfeit).
+FOUR = np.array([[0.9, 0.7, 0.6, 0.55]])
+ALL4 = np.ones((1, 4), dtype=bool)
+NONE = np.array([0])
+
+
+def test_burn_censoring_never_raises_revenue():
+    rng = np.random.default_rng(7)
+    bids = rng.uniform(size=(2_000, 4))
+    revealed = rng.uniform(size=(2_000, 4)) > 0.2
+    honest = revenue(bids, revealed, 0.5)
+    best = best_censored_payoff(bids, revealed, np.zeros(2_000), NO_SHILL, 0.3, 0.5, "burn")
+    assert np.allclose(best, honest)  # removing a bid never raises max(b2, r)
+
+
+def test_auctioneer_regime_profits_from_censoring_losers():
+    # SPEC's strategy, censor below the top two: revenue stays 0.7, plus
+    # 0.6's and 0.55's deposits = 1.3. Censoring the runner-up too is better
+    # when C > b2 - r: the winner pays the reserve 0.5, plus 3 * 0.3 = 1.4.
+    best = best_censored_payoff(FOUR, ALL4, NONE, NO_SHILL, 0.3, 0.5, "auctioneer")
+    assert best.tolist() == pytest.approx([1.4])
+    cheap = best_censored_payoff(FOUR, ALL4, NONE, NO_SHILL, 0.1, 0.5, "auctioneer")
+    assert cheap.tolist() == pytest.approx([0.7 + 2 * 0.1])  # C < b2 - r: keep the runner-up
+
+
+def test_winner_regime_censor_all_lets_the_shill_collect_every_deposit():
+    # censor all four, reveal a shill at 0.95: it wins and collects 4 * 0.3,
+    # beating the honest 0.7 and the overshoot-conceal 0.7 - 0.3
+    best = best_censored_payoff(FOUR, ALL4, NONE, 0.95, 0.3, 0.5, "winner")
+    assert best.tolist() == pytest.approx([1.2])
