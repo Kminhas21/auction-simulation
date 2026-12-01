@@ -5,6 +5,8 @@
 F1  safe window per n: deterrence floor C*(p), participation ceiling C_max(p),
     the window between them shaded, breaking point p_max marked.
 F2  shill profit vs shill bid s (n = 2) for a few deposits, at p = 0 and p = 0.1.
+F3  deadline: bidder cost K(T)/C with its minimum T* marked; safe-window width
+    vs T per n with the widest-window deadline T_window marked.
 F4  revenue and mean joiners vs deposit at p = 0.1 (two panels, never two y-axes).
 """
 
@@ -16,6 +18,7 @@ import matplotlib
 matplotlib.use("Agg")  # files only, no window
 import matplotlib.pyplot as plt  # noqa: E402
 
+from dra_sim.deadline import window_width  # noqa: E402
 from dra_sim.sweeps import summarize  # noqa: E402
 
 # Categorical slots 1-3 of the validated reference palette (dataviz skill);
@@ -119,11 +122,42 @@ def f4_revenue_and_joiners(rows, out_dir, label, p=0.1):
     _save(fig, out_dir, f"f4_{label}")
 
 
+def f3_deadline(cost_rows, rows, out_dir, label):
+    fig, (cost_ax, width_ax) = plt.subplots(1, 2, figsize=(7, 3), layout="constrained")
+    T = [r["T"] for r in cost_rows]
+    K = [r["K_per_C"] for r in cost_rows]
+    T_star = T[K.index(min(K))]  # numeric minimum of K on the fine grid
+    cost_ax.plot(T, K, color=SERIES[0])
+    cost_ax.axvline(T_star, color=MUTED, linestyle="--", linewidth=1)
+    cost_ax.annotate(f"T* = {T_star:.2f}", (T_star, max(K)), xytext=(4, -10),
+                     textcoords="offset points", color=MUTED)
+    cost_ax.set(xlabel="deadline T", ylabel="bidder cost K(T) / C",
+                title="forfeit risk + lock-up cost")
+
+    Cs = sorted({r["C"] for r in rows})
+    widths = window_width(rows, C_step=Cs[1] - Cs[0])
+    for color, n in zip(SERIES, sorted({int(r["n"]) for r in rows})):
+        Ts = sorted(t for (m, t) in widths if m == n)
+        w = [widths[(n, t)] for t in Ts]
+        width_ax.plot(Ts, w, color=color, label=f"n = {n}")
+        if max(w) > 0:
+            best = Ts[w.index(max(w))]
+            width_ax.plot([best], [max(w)], "o", color=color, markersize=5)
+    width_ax.axvline(T_star, color=MUTED, linestyle="--", linewidth=1)
+    width_ax.set(xlabel="deadline T", ylabel="safe window width",
+                 title="dots: widest-window deadline T_window")
+    _legend_below(fig, width_ax, ncol=3)
+    fig.suptitle(f"Deadline tradeoff ({label} participation)")
+    _save(fig, out_dir, f"f3_{label}")
+
+
 def make_figures(results_dir, out_dir, label):
     results_dir, out_dir = Path(results_dir), Path(out_dir)
     rows = _read(results_dir / "phase1.csv")
     f1_safe_window(rows, out_dir, label)
     f2_shill_curves(_read(results_dir / "f2_curves.csv"), out_dir, label)
+    f3_deadline(_read(results_dir / "deadline_cost.csv"), _read(results_dir / "deadline.csv"),
+                out_dir, label)
     f4_revenue_and_joiners(rows, out_dir, label)
 
 
