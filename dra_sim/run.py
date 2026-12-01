@@ -65,9 +65,12 @@ def run_phase1(args):
         widths = window_width(deadline_rows, C_step=config.C_grid[1] - config.C_grid[0])
         print(f"   deadline: T* = {optimal_deadline(config):.2f} (minimizes bidder cost)")
         for n in n_values:
-            T_window, width = max(((T, w) for (m, T), w in widths.items() if m == n),
-                                  key=lambda tw: tw[1])
-            print(f"   n={n}: T_window = {T_window} (window width {width:.2f})")
+            # widest window; ties go to the shorter deadline
+            width, T_window = max((w, -T) for (m, T), w in widths.items() if m == n)
+            if width == 0:
+                print(f"   n={n}: no deadline gives a safe window")
+            else:
+                print(f"   n={n}: T_window = {-T_window} (window width {width:.2f})")
     if args.pilot:
         for n, minutes in estimate_large_n(base).items():
             print(f"estimate n={n} at 100k trials (one timing): {minutes:.1f} min")

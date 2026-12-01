@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.deadline import bidder_cost, deadline_sweep, optimal_deadline, window_width
+from dra_sim.deadline import bidder_cost, deadline_sweep, fail_rate, optimal_deadline, window_width
 from dra_sim.participation import participation, solve_cutoff
 from dra_sim.shill import shill_check
 
@@ -70,3 +70,7 @@ def test_deadline_sweep_writes_one_row_per_cell_with_its_deadline(tmp_path):
     assert {round(r["p"], 4) for r in rows} == {1.0, round(math.exp(-3), 4)}
     cost = (tmp_path / "deadline_cost.csv").read_text().splitlines()
     assert cost[0] == "T,p,K_per_C" and len(cost) > 100  # fine T grid for the smooth curve
+
+
+def test_zero_deadline_means_every_reveal_fails_and_nobody_joins():
+    assert solve_cutoff(2, float(fail_rate(0.0, Config())), 0.5, Config()) == 1.0
