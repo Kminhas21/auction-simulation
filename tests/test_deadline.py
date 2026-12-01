@@ -6,6 +6,7 @@ import pytest
 from dra_sim.config import Config
 from dra_sim.deadline import bidder_cost, optimal_deadline
 from dra_sim.participation import participation, solve_cutoff
+from dra_sim.shill import shill_check
 
 
 def test_closed_form_deadline_matches_numeric_minimum_of_bidder_cost():
@@ -36,3 +37,12 @@ def test_lock_up_cost_alone_keeps_the_lowest_bidders_out():
     # u = (v_hat - 0.5) * v_hat = 0.01  ->  v_hat = (0.5 + sqrt(0.29)) / 2.
     config = Config(lockup_T=2.0)
     assert solve_cutoff(2, 0.0, 0.5, config) == pytest.approx((0.5 + math.sqrt(0.29)) / 2, abs=1e-6)
+
+
+def test_shill_deposit_pays_no_lock_up_cost():
+    """Documented simplification (SPEC §4.2): for the same joiners, the shill's
+    profit does not depend on how long deposits stay locked."""
+    base, locked = Config(trials=5_000), Config(trials=5_000, lockup_T=5.0)
+    a = shill_check(2, 0.1, 0.3, base, cutoff=0.6).profit
+    b = shill_check(2, 0.1, 0.3, locked, cutoff=0.6).profit
+    assert np.array_equal(a, b)
