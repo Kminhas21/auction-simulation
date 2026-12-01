@@ -8,6 +8,8 @@ F2  shill profit vs shill bid s (n = 2) for a few deposits, at p = 0 and p = 0.1
 F3  deadline: bidder cost K(T)/C with its minimum T* marked; safe-window width
     vs T per n with the widest-window deadline T_window marked.
 F4  revenue and mean joiners vs deposit at p = 0.1 (two panels, never two y-axes).
+F5  auctioneer payoff vs deposit per forfeit regime (burn / auctioneer /
+    winner) for four strategies: honest, shill, censor, shill + censor.
 F6  robust window: p known only to lie in [0.02, p_hi]; known-p window at p_hi
     (lines) vs deposits safe across the whole interval (shaded), per n.
 """
@@ -38,10 +40,15 @@ plt.rcParams.update({
 
 
 def _read(path):
-    """CSV rows with numbers as floats and True/False as bools (an empty field
-    would raise ValueError: the writers never leave one)."""
+    """CSV rows with numbers as floats, True/False as bools, and names (like a
+    forfeit regime) kept as text."""
     def parse(x):
-        return x == "True" if x in ("True", "False") else float(x)
+        if x in ("True", "False"):
+            return x == "True"
+        try:
+            return float(x)
+        except ValueError:
+            return x
     with open(path, newline="") as f:
         return [{k: parse(v) for k, v in row.items()} for row in csv.DictReader(f)]
 
@@ -185,6 +192,31 @@ def f6_robust(rows, out_dir, label, p_lo=0.02):
     _save(fig, out_dir, f"f6_{label}")
 
 
+def f5_forfeit_regimes(csv_path, out_dir):
+    """One panel per regime: if any line rises above 'honest', the auctioneer
+    gains by cheating; if it keeps rising with C, the deposit feeds the attack."""
+    rows = _read(csv_path)
+    regimes = list(dict.fromkeys(r["regime"] for r in rows))
+    strategies = list(dict.fromkeys(r["strategy"] for r in rows))
+    fig, axes = plt.subplots(1, len(regimes), figsize=(3.2 * len(regimes), 3), sharey=True,
+                             squeeze=False, layout="constrained")
+    for ax, regime in zip(axes[0], regimes):
+        cheats = [s for s in strategies if s != "honest"]
+        styles = [(s, dict(color=c)) for s, c in zip(cheats, SERIES)]
+        # honest last, as a dashed baseline, so it stays visible where a cheat ties it
+        styles.append(("honest", dict(color=MUTED, linestyle="--")))
+        for strategy, style in styles:
+            pts = sorted((r for r in rows if r["regime"] == regime and r["strategy"] == strategy),
+                         key=lambda r: r["C"])
+            ax.plot([r["C"] for r in pts], [r["payoff"] for r in pts], label=strategy, **style)
+        ax.set_title(f"forfeits: {regime}")
+        ax.set_xlabel("deposit C")
+    axes[0][0].set_ylabel("auctioneer payoff")
+    _legend_below(fig, axes[0][0], ncol=4)
+    fig.suptitle("Auctioneer payoff by strategy and forfeit regime (n = 3, p = 0.1, everyone joins)")
+    _save(fig, Path(out_dir), "f5_forfeit_regimes")
+
+
 def make_figures(results_dir, out_dir, label):
     results_dir, out_dir = Path(results_dir), Path(out_dir)
     rows = _read(results_dir / "phase1.csv")
@@ -199,3 +231,5 @@ def make_figures(results_dir, out_dir, label):
 if __name__ == "__main__":
     for timing in ("interim", "ex_ante"):
         make_figures(f"results/{timing}", "figures", timing)
+    if Path("results/f5_payoffs.csv").exists():  # written by --phase 2
+        f5_forfeit_regimes("results/f5_payoffs.csv", "figures")

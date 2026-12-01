@@ -108,3 +108,12 @@ def test_forfeit_sweep_writes_every_regime_and_strategy(tmp_path):
             # each strategy can always fall back to the simpler one on the same auctions
             assert censor >= honest - 1e-12 and both >= max(shill, censor) - 1e-12
     assert by[("burn", 0.5, "censor")] == pytest.approx(by[("burn", 0.5, "honest")])
+
+
+def test_f5_is_drawn_from_its_csv(tmp_path):
+    from dra_sim.figures import f5_forfeit_regimes
+
+    forfeit_sweep(Config(trials=500), n=3, p=0.1, C_values=(0.0, 0.5, 1.0), out_dir=tmp_path)
+    f5_forfeit_regimes(tmp_path / "f5_payoffs.csv", tmp_path / "figs")
+    for ext in ("pdf", "png"):
+        assert (tmp_path / "figs" / f"f5_forfeit_regimes.{ext}").stat().st_size > 0
