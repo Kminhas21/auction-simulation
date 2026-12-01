@@ -3,9 +3,10 @@
 Rule in plain English: the designer only knows the failure rate lies somewhere
 in [p_lo, p_hi]. A deposit is robust when it is safe (deters the shill and keeps
 participation, see sweeps.is_safe) at every failure rate in that interval, so
-it works whichever p turns out to be true. This is SPEC's "C >= the largest
-floor C*(p) and participation_ok at p_hi", made exact even when a window has
-holes. Robust deposits are therefore always inside each known-p window.
+it works whichever p turns out to be true. This matches SPEC's "C >= the
+largest floor C*(p) and participation_ok at p_hi" when each known-p window is
+an interval and the ceiling C_max falls as p rises; otherwise it is the
+stricter, exact version. Robust deposits are always inside each known-p window.
 """
 
 from dra_sim.sweeps import is_safe
