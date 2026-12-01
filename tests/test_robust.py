@@ -1,7 +1,7 @@
 import pytest
 
 from dra_sim.config import Config
-from dra_sim.robust import robust_window
+from dra_sim.robust import robust_breaking_point, robust_window
 from dra_sim.sweeps import is_safe, sweep
 
 
@@ -47,3 +47,14 @@ def test_robust_window_sits_inside_every_known_p_window_of_a_real_sweep(tmp_path
     assert found_any  # the property is not vacuous
     with pytest.raises(ValueError):
         robust_window(rows, 2, 0.3, 0.4)  # interval outside the grid
+
+
+def test_robust_breaking_point_is_first_p_hi_with_no_robust_deposit():
+    rows = [
+        row(0.02, 0.4, True, True), row(0.02, 0.6, True, True),
+        row(0.04, 0.4, False, True), row(0.04, 0.6, True, True),  # 0.6 survives [0.02, 0.04]
+        row(0.06, 0.4, True, True), row(0.06, 0.6, True, False),  # nothing survives [0.02, 0.06]
+        row(0.08, 0.4, True, True), row(0.08, 0.6, True, True),   # safe alone, but not robust
+    ]
+    assert robust_breaking_point(rows, n=2, p_lo=0.02) == 0.06
+    assert robust_breaking_point(rows[:4], n=2, p_lo=0.02) is None  # never breaks on this grid

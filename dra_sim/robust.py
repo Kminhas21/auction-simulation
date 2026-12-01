@@ -22,3 +22,10 @@ def robust_window(rows, n, p_lo, p_hi):
     if not by_p:
         raise ValueError(f"no rows for n = {n} with p in [{p_lo}, {p_hi}]")
     return sorted(set.intersection(*by_p.values()))
+
+
+def robust_breaking_point(rows, n, p_lo):
+    """Smallest p_hi whose interval [p_lo, p_hi] leaves no robust deposit (None if
+    the grid never gets there): the uncertain-p analogue of p_max."""
+    p_his = sorted({r["p"] for r in rows if int(r["n"]) == n and r["p"] >= p_lo - 1e-9})
+    return next((p_hi for p_hi in p_his if not robust_window(rows, n, p_lo, p_hi)), None)
