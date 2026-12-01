@@ -33,15 +33,39 @@ class ShillResult(NamedTuple):
     deterred: bool
 
 
-def shill_payoff(bids, revealed, s, C, r):
+def shill_payoff(bids, revealed, s, C, r, failed=0, forfeit_to="burn"):
     """Auctioneer payoff per auction with a shill at s (scalar, or a column of
-    shill values to get one row per s)."""
+    shill values to get one row per s). It compares its two choices:
+
+      reveal:  the shill counts as a bid. If it is above every real bid (and
+               >= r) it "wins": no sale. Otherwise the winner pays the second-
+               highest of the real bids and the shill (at least r).
+      conceal: the honest outcome, but the shill's own deposit C is forfeited.
+
+    `failed` = number of failed honest joiners (k) per auction, whose k * C in
+    deposits goes where `forfeit_to` says (SPEC Phase 2):
+      burn        nobody gets it (main design, ADR-0001).
+      auctioneer  the auctioneer always gets it, its own concealed deposit too,
+                  so concealing costs nothing.
+      winner      the winner gets it; a revealed shill that wins collects k * C;
+                  with no sale it is burned.
+    """
     b1, b2 = top_two(bids, revealed)
     sale = b1 >= r
     price0 = np.where(sale, np.maximum(b2, r), 0.0)  # honest revenue
-    sweet = sale & (s >= np.maximum(b2, r)) & (s <= b1)
-    overshoot = sale & (s > b1)
-    return np.where(sweet, s, np.where(overshoot, np.maximum(price0 - C, 0.0), price0))
+    pool = failed * C  # honest deposits forfeited in this auction
+    shill_wins = (s > b1) & (s >= r)  # ties go to the real bidder (Ex. 4.1)
+    reveal_price = np.where(sale & ~shill_wins, np.maximum(np.maximum(b2, s), r), 0.0)
+    if forfeit_to == "auctioneer":
+        reveal = reveal_price + pool
+        conceal = price0 + pool  # its own deposit comes back to it
+    elif forfeit_to == "winner":
+        reveal = reveal_price + np.where(shill_wins, pool, 0.0)
+        conceal = price0 - C
+    else:  # burn
+        reveal = reveal_price
+        conceal = price0 - C
+    return np.maximum(reveal, conceal)
 
 
 def shill_check(n, p, C, config, cutoff=None):
