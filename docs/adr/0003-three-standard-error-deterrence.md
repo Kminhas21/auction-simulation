@@ -11,3 +11,4 @@ Deterrence is a Monte Carlo test: a cell is deterred when no shill bid s earns a
 
 - C* is biased down by one to two grid steps (0.46–0.48 against the exact 0.5). The report states this.
 - Noise has now caused three separate problems in this project (a free-reserve test that picked the wrong grid point, empty auctions counting as deterred, and this false alarm). Any new rule built on a Monte Carlo yes/no answer should be checked across several seeds before its numbers are trusted.
+- 3 s.e. does not fix rare-event noise. For n >= 20 the shill's loss comes from events seen about twice per 100k auctions; when a sample has none, the estimated s.e. is far too small and the shill looks profitable (n = 20: 4 of 12 seeds fail at p = 0, C = 1, at up to 4.6 s.e.). Large-n deterrence is reported as unreliable, and replacing Monte Carlo with exact formulas where they exist is tracked as its own ticket.

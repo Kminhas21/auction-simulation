@@ -130,7 +130,7 @@ Stack: Python 3.11+ managed with `uv` (`pyproject.toml`), NumPy (shill profit as
 
 ### Bidder-count sweep (PRE-APPROVED if pilot estimate < 30 min total)
 
-Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)?
+Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)? Breaking points per n go to `results/<timing>/p_max.csv`. **Limitation:** for n ≥ 20 the Monte Carlo deterrence test is unreliable. Once C ≥ s, a shill just above the reserve only loses when the top bid lands in [r, s), about twice per 100k auctions at n = 20. A sample with no such loss looks profitable with a tiny s.e., so n = 20 at p = 0, C = 1 fails on 4 of 12 seeds (n = 50: 3 of 12), although theory says the shill loses (it acts like a higher reserve, and r = 0.5 is optimal). Report large-n p_max as unreliable; exact formulas are a separate ticket.
 
 ### Phase 2 — auctioneer-controlled delays (COMMITTED, after Phase 1)
 
