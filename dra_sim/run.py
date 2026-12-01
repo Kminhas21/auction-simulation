@@ -19,8 +19,10 @@ from dra_sim.cell import simulate_revenue
 from dra_sim.censorship import STRATEGIES, forfeit_sweep
 from dra_sim.config import Config
 from dra_sim.deadline import deadline_sweep, optimal_deadline, window_width
+from dra_sim.figures import _read
 from dra_sim.robust import robust_breaking_point, robust_window
-from dra_sim.sweeps import estimate_large_n, shill_curves, summarize, sweep
+from dra_sim.sweeps import (estimate_large_n, large_n_sweep, shill_curves, summarize, sweep,
+                            write_p_max)
 
 
 def main(argv=None):
@@ -29,6 +31,8 @@ def main(argv=None):
     parser.add_argument("--p", type=float, help="reveal failure rate (one-cell mode)")
     parser.add_argument("--phase", type=int, choices=[1, 2], help="run the Phase 1 grid or the Phase 2 regime comparison")
     parser.add_argument("--pilot", action="store_true", help="20k trials + large-n estimate")
+    parser.add_argument("--large-n", action="store_true",
+                        help="phase 1: also run n = 10, 20, 50 if the estimate is under 30 min")
     parser.add_argument("--trials", type=int, default=None)
     args = parser.parse_args(argv)
 
@@ -89,9 +93,20 @@ def run_phase1(args):
                 print(f"   n={n}: no deadline gives a safe window")
             else:
                 print(f"   n={n}: T_window = {-T_window} (window width {width:.2f})")
+        write_p_max(rows, f"{out_dir}/p_max.csv")
     if args.pilot:
         for n, minutes in estimate_large_n(base).items():
             print(f"estimate n={n} at 100k trials (one timing): {minutes:.1f} min")
+    if args.large_n:
+        large, message = large_n_sweep(base)
+        print(message)
+        if large is not None:
+            for timing, large_rows in large.items():
+                base_rows = _read(f"results/{timing}/phase1.csv")
+                write_p_max(base_rows + large_rows, f"results/{timing}/p_max.csv")
+                _, p_max = summarize(large_rows)
+                print(f"[{timing}] large n p_max: {p_max}")
+
 
 
 def run_phase2(args):
