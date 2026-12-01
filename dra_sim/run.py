@@ -16,6 +16,7 @@ from dataclasses import replace
 
 from dra_sim.cell import simulate_revenue
 from dra_sim.config import Config
+from dra_sim.deadline import deadline_sweep, optimal_deadline, window_width
 from dra_sim.sweeps import estimate_large_n, shill_curves, summarize, sweep
 
 
@@ -60,6 +61,13 @@ def run_phase1(args):
                 if (n, p) in windows:
                     w = windows[(n, p)]
                     print(f"   p={p:<4} C*={w['C_star']}  C_max={w['C_max']}  empty={w['empty']}")
+        deadline_rows = deadline_sweep(config, n_values, out_dir=out_dir)
+        widths = window_width(deadline_rows, C_step=config.C_grid[1] - config.C_grid[0])
+        print(f"   deadline: T* = {optimal_deadline(config):.2f} (minimizes bidder cost)")
+        for n in n_values:
+            T_window, width = max(((T, w) for (m, T), w in widths.items() if m == n),
+                                  key=lambda tw: tw[1])
+            print(f"   n={n}: T_window = {T_window} (window width {width:.2f})")
     if args.pilot:
         for n, minutes in estimate_large_n(base).items():
             print(f"estimate n={n} at 100k trials (one timing): {minutes:.1f} min")
