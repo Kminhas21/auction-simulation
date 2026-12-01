@@ -49,6 +49,9 @@ def strategy_payoffs(n, p, C, config, forfeit_to):
       shill         best blind shill bid s, no censorship.
       censor        no shill; censor the best subset of reveals.
       shill+censor  best blind shill s, then censor the best subset.
+    Each comes with its paired gain over honest (same auctions) and that gain's
+    s.e., which is what separates a real gain from noise. The best s is chosen
+    on the same draws, so a shill gain is biased up by about one s.e.
     """
     values, fail_draws = draw(n, config)  # same auctions for every regime
     revealed = fail_draws >= p
@@ -56,6 +59,7 @@ def strategy_payoffs(n, p, C, config, forfeit_to):
     r, S = config.r, S_GRID[:, None]
     sums = {k: 0.0 for k in STRATEGIES}
     sqs = {k: 0.0 for k in STRATEGIES}
+    gain_sqs = {k: 0.0 for k in STRATEGIES}
     for start in range(0, len(values), CHUNK):
         v, rev, k = (a[start : start + CHUNK] for a in (values, revealed, failed))
         payoffs = {
@@ -67,11 +71,15 @@ def strategy_payoffs(n, p, C, config, forfeit_to):
         for name, x in payoffs.items():
             sums[name] = sums[name] + x.sum(axis=-1)
             sqs[name] = sqs[name] + (x**2).sum(axis=-1)
+            gain_sqs[name] = gain_sqs[name] + ((x - payoffs["honest"]) ** 2).sum(axis=-1)
+    T = len(values)
     out = {}
     for name in STRATEGIES:
-        mean, se = _mean_se(sums[name], sqs[name], len(values))
+        mean, se = _mean_se(sums[name], sqs[name], T)
         best = int(np.argmax(mean)) if np.ndim(mean) else ()  # best blind shill bid
-        out[name] = (float(mean[best]), float(se[best]))
+        gain = mean[best] - sums["honest"] / T
+        _, gain_se = _mean_se(gain * T, gain_sqs[name][best], T)
+        out[name] = (float(mean[best]), float(se[best]), float(gain), float(gain_se))
     return out
 
 
@@ -81,8 +89,9 @@ def forfeit_sweep(config, n=3, p=0.1, C_values=None, out_dir="results"):
     rows = []
     for regime in REGIMES:
         for C in C_values:
-            for name, (payoff, se) in strategy_payoffs(n, p, C, config, regime).items():
-                rows.append({"regime": regime, "C": float(C), "strategy": name, "payoff": payoff, "se": se})
+            for name, (payoff, se, gain, gain_se) in strategy_payoffs(n, p, C, config, regime).items():
+                rows.append({"regime": regime, "C": float(C), "strategy": name, "payoff": payoff,
+                             "se": se, "gain": gain, "gain_se": gain_se})
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     _write(Path(out_dir) / "f5_payoffs.csv", rows)
     return rows

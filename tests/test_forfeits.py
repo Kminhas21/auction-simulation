@@ -82,10 +82,13 @@ def test_winner_regime_censor_all_lets_the_shill_collect_every_deposit():
     assert best.tolist() == pytest.approx([1.2])
 
 
-def test_paying_the_auctioneer_deters_no_shill_even_with_a_huge_deposit():
-    config = Config(trials=20_000, forfeit_to="auctioneer")
-    assert not shill_check(2, 0.0, 1.0, config).deterred  # concealing is free
-    assert shill_check(2, 0.0, 1.0, Config(trials=20_000)).deterred  # burn: deterred
+@pytest.mark.parametrize("p, C", [(0.0, 0.1), (0.0, 0.5), (0.0, 1.0), (0.1, 1.0)])
+def test_paying_the_auctioneer_deters_no_shill_at_any_deposit(p, C):
+    assert not shill_check(2, p, C, Config(trials=20_000, forfeit_to="auctioneer")).deterred
+
+
+def test_burning_deters_where_paying_the_auctioneer_does_not():
+    assert shill_check(2, 0.0, 1.0, Config(trials=20_000)).deterred
 
 
 def test_paying_the_winner_makes_a_bigger_deposit_a_bigger_prize_for_the_shill():
@@ -100,7 +103,7 @@ def test_forfeit_sweep_writes_every_regime_and_strategy(tmp_path):
     config = Config(trials=1_000)
     rows = forfeit_sweep(config, n=3, p=0.1, C_values=(0.0, 0.5), out_dir=tmp_path)
     text = (tmp_path / "f5_payoffs.csv").read_text().splitlines()
-    assert text[0] == "regime,C,strategy,payoff,se" and len(text) == 1 + 3 * 2 * 4
+    assert text[0] == "regime,C,strategy,payoff,se,gain,gain_se" and len(text) == 1 + 3 * 2 * 4
     by = {(r["regime"], r["C"], r["strategy"]): r["payoff"] for r in rows}
     for regime in ("burn", "auctioneer", "winner"):
         for C in (0.0, 0.5):
@@ -108,6 +111,10 @@ def test_forfeit_sweep_writes_every_regime_and_strategy(tmp_path):
             # each strategy can always fall back to the simpler one on the same auctions
             assert censor >= honest - 1e-12 and both >= max(shill, censor) - 1e-12
     assert by[("burn", 0.5, "censor")] == pytest.approx(by[("burn", 0.5, "honest")])
+    gain = {(r["regime"], r["C"], r["strategy"]): r["gain"] for r in rows}
+    assert gain[("winner", 0.5, "shill+censor")] == pytest.approx(
+        by[("winner", 0.5, "shill+censor")] - by[("winner", 0.5, "honest")])
+    assert gain[("burn", 0.5, "honest")] == 0.0
 
 
 def test_f5_is_drawn_from_its_csv(tmp_path):
