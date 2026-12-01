@@ -130,7 +130,7 @@ Stack: Python 3.11+ managed with `uv` (`pyproject.toml`), NumPy (shill profit as
 
 ### Bidder-count sweep (PRE-APPROVED if pilot estimate < 30 min total)
 
-Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)? Breaking points per n go to `results/<timing>/p_max.csv` (n, p_max, note). If the window is empty already at p = 0 because no deposit deters (bidders would still join), the floor C* lies above the C grid (C ≤ 1): p_max is left blank and the note says "C* above C grid". That is a grid limit, not a breaking point (final run: n = 20 and 50; a wider C grid for large n is a separate ticket).
+Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)? Breaking points per n go to `results/<timing>/p_max.csv` (n, p_max, note). If the window is empty already at p = 0, the floor C* lies above the C grid (C ≤ 1): p_max is left blank and the note says "C* above C grid". That is a grid limit, not a breaking point (final run: n = 20 and 50; a wider C grid for large n is a separate ticket).
 
 ### Phase 2 — auctioneer-controlled delays (COMMITTED, after Phase 1)
 

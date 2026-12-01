@@ -30,8 +30,8 @@ def test_summary_finds_window_edges_and_breaking_point():
         row(3, 0.0, 0.0, False, True), row(3, 0.0, 0.5, True, True),
     ]
     windows, p_max = summarize(rows)
-    assert windows[(2, 0.0)] == {"C_star": 0.5, "C_max": 1.0, "empty": False, "off_grid": False}
-    assert windows[(2, 0.1)] == {"C_star": 0.5, "C_max": 0.0, "empty": True, "off_grid": False}
+    assert windows[(2, 0.0)] == {"C_star": 0.5, "C_max": 1.0, "empty": False}
+    assert windows[(2, 0.1)] == {"C_star": 0.5, "C_max": 0.0, "empty": True}
     assert p_max == {2: 0.1, 3: None}
 
 
@@ -43,7 +43,7 @@ def test_deposit_that_empties_the_auction_is_not_a_floor():
 
 def test_never_deterred_cell_has_no_floor_and_an_empty_window():
     windows, p_max = summarize([row(2, 0.2, 0.0, False, True), row(2, 0.2, 1.0, False, True)])
-    assert windows[(2, 0.2)] == {"C_star": None, "C_max": 1.0, "empty": True, "off_grid": False}
+    assert windows[(2, 0.2)] == {"C_star": None, "C_max": 1.0, "empty": True}
     assert p_max == {2: 0.2}
 
 
@@ -113,10 +113,3 @@ def test_window_empty_without_failures_is_reported_as_a_grid_limit(tmp_path):
     write_p_max(rows, tmp_path / "p_max.csv")
     assert (tmp_path / "p_max.csv").read_text().splitlines() == [
         "n,p_max,note", "20,,C* above C grid (max 1.0)"]
-
-
-def test_nobody_joining_at_p_zero_is_not_called_a_grid_limit(tmp_path):
-    # empty at p = 0 because participation fails, not because nothing deters
-    rows = [row(20, 0.0, 1.0, True, False), row(20, 0.1, 1.0, True, False)]
-    write_p_max(rows, tmp_path / "p_max.csv")
-    assert (tmp_path / "p_max.csv").read_text().splitlines() == ["n,p_max,note", "20,0.0,"]

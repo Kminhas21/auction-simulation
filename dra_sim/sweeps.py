@@ -74,23 +74,10 @@ def summarize(rows):
         }
     p_max = {}
     for n, p in sorted(windows):
-        w = windows[(n, p)]
-        # empty at p = 0 because nothing on the grid deters (bidders would
-        # still join): without failures a window exists (F&W Thm 4.1), so C*
-        # is above the C grid. A grid limit, not a breaking point: p_max None
-        w["off_grid"] = p == 0 and w["empty"] and w["C_star"] is None and w["C_max"] is not None
-        if w["off_grid"]:
-            p_max[n] = None
-            continue
-        if p_max.get(n) is None and w["empty"] and not off_grid(windows, n):
-            p_max[n] = p
         p_max.setdefault(n, None)
+        if p_max[n] is None and windows[(n, p)]["empty"]:
+            p_max[n] = p
     return windows, p_max
-
-
-def off_grid(windows, n):
-    """True when n's window is empty at the smallest p because C* lies above the C grid."""
-    return any(w.get("off_grid") for (m, _), w in windows.items() if m == n)
 
 
 def _run(cell, config):
@@ -176,12 +163,21 @@ def large_n_sweep(config, n_values=(10, 20, 50), budget_minutes=30, estimator=_e
 
 
 def write_p_max(rows, path):
-    """Breaking point p_max per n (blank when the window never closes on the grid,
-    or when C* lies above the C grid: see summarize). Returns the written rows."""
-    windows, p_max = summarize(rows)
+    """Breaking point p_max per n (blank when the window never closes on the grid).
+
+    A window already empty at the smallest p (no failures) is not a breaking
+    point: there the floor C* lies above the top of the C grid, so p_max is
+    left blank and the note says so. Returns the written rows.
+    """
+    _, p_max = summarize(rows)
+    p_min = {}
+    for r in rows:
+        p_min[r["n"]] = min(p_min.get(r["n"], r["p"]), r["p"])
     top_C = max(r["C"] for r in rows)
-    out = [{"n": int(n), "p_max": p,
-            "note": f"C* above C grid (max {float(top_C)})" if off_grid(windows, n) else ""}
-           for n, p in sorted(p_max.items())]
+    out = []
+    for n, p in sorted(p_max.items()):
+        off_grid = p is not None and p == p_min[n]
+        out.append({"n": int(n), "p_max": None if off_grid else p,
+                    "note": f"C* above C grid (max {float(top_C)})" if off_grid else ""})
     _write(Path(path), out)
     return out

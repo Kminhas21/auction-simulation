@@ -22,7 +22,7 @@ from dra_sim.config import Config
 from dra_sim.deadline import deadline_sweep, optimal_deadline, window_width
 from dra_sim.figures import _read
 from dra_sim.robust import robust_breaking_point, robust_window
-from dra_sim.sweeps import (estimate_large_n, large_n_sweep, off_grid, shill_curves, summarize, sweep,
+from dra_sim.sweeps import (estimate_large_n, large_n_sweep, shill_curves, summarize, sweep,
                             write_p_max)
 
 
@@ -71,8 +71,7 @@ def run_phase1(args):
               f"{time.perf_counter() - start:.0f} s")
         windows, p_max = summarize(rows)
         for n in n_values:
-            note = " (C* above C grid)" if off_grid(windows, n) else ""
-            print(f"n={n}: p_max = {p_max[n]}{note}")
+            print(f"n={n}: p_max = {p_max[n]}")
             for p in (0.0, 0.05, 0.1, 0.2):
                 if (n, p) in windows:
                     w = windows[(n, p)]
