@@ -1,0 +1,115 @@
+"""Phase 1 figures (SPEC §5), drawn only from the result CSVs, never re-simulated.
+
+  python -m dra_sim.figures        results/<timing>/*.csv -> figures/*.pdf + .png
+
+F1  safe window per n: deterrence floor C*(p), participation ceiling C_max(p),
+    the window between them shaded, breaking point p_max marked.
+F2  shill profit vs shill bid s (n = 2) for a few deposits, at p = 0 and p = 0.1.
+F4  revenue and mean joiners vs deposit at p = 0.1 (two panels, never two y-axes).
+"""
+
+import csv
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")  # files only, no window
+import matplotlib.pyplot as plt  # noqa: E402
+
+from dra_sim.sweeps import summarize  # noqa: E402
+
+# Categorical slots 1-3 of the validated reference palette (dataviz skill);
+# three series at most per panel, so every pair stays distinguishable for CVD.
+SERIES = ["#257de0", "#f47230", "#00b894"]
+TEXT, MUTED, GRID = "#191919", "#666666", "#e5e5e5"
+plt.rcParams.update({
+    "axes.edgecolor": MUTED, "axes.labelcolor": TEXT, "text.color": TEXT,
+    "xtick.color": MUTED, "ytick.color": MUTED, "axes.grid": True,
+    "grid.color": GRID, "grid.linewidth": 0.6, "axes.spines.top": False,
+    "axes.spines.right": False, "lines.linewidth": 1.5, "font.size": 9,
+    "legend.frameon": False,
+})
+
+
+def _read(path):
+    """CSV rows with numbers as floats and True/False as bools."""
+    def parse(x):
+        return x == "True" if x in ("True", "False") else float(x)
+    with open(path, newline="") as f:
+        return [{k: parse(v) for k, v in row.items()} for row in csv.DictReader(f)]
+
+
+def _save(fig, out_dir, name):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for ext in ("pdf", "png"):
+        fig.savefig(out_dir / f"{name}.{ext}", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def f1_safe_window(rows, out_dir, label):
+    windows, p_max = summarize(rows)
+    ns = sorted({int(r["n"]) for r in rows})
+    fig, axes = plt.subplots(1, len(ns), figsize=(3.2 * len(ns), 3), sharey=True, squeeze=False)
+    nan = float("nan")
+    for ax, n in zip(axes[0], ns):
+        ps = sorted(p for (m, p) in windows if m == n)
+        floor = [nan if windows[(n, p)]["C_star"] is None else windows[(n, p)]["C_star"] for p in ps]
+        ceiling = [nan if windows[(n, p)]["C_max"] is None else windows[(n, p)]["C_max"] for p in ps]
+        ax.fill_between(ps, floor, ceiling, where=[not windows[(n, p)]["empty"] for p in ps],
+                        color=SERIES[2], alpha=0.25, linewidth=0, label="safe window")
+        ax.plot(ps, floor, color=SERIES[0], label="floor C* (deters shill)")
+        ax.plot(ps, ceiling, color=SERIES[1], label="ceiling C_max (keeps bidders)")
+        if p_max[n] is not None:
+            ax.axvline(p_max[n], color=MUTED, linestyle="--", linewidth=1)
+            ax.annotate(f"p_max = {p_max[n]:g}", (p_max[n], 1.0), xytext=(4, -10),
+                        textcoords="offset points", color=MUTED)
+        ax.set_title(f"n = {n}")
+        ax.set_xlabel("reveal failure rate p")
+    axes[0][0].set_ylabel("deposit C")
+    axes[0][0].legend(loc="lower left")
+    fig.suptitle(f"Safe deposit window ({label} participation)")
+    _save(fig, out_dir, f"f1_{label}")
+
+
+def f2_shill_curves(rows, out_dir, label):
+    ps = sorted({r["p"] for r in rows})
+    fig, axes = plt.subplots(1, len(ps), figsize=(3.4 * len(ps), 3), sharey=True, squeeze=False)
+    for ax, p in zip(axes[0], ps):
+        ax.axhline(0, color=MUTED, linewidth=0.8)
+        for color, C in zip(SERIES, sorted({r["C"] for r in rows})):
+            pts = [r for r in rows if r["p"] == p and r["C"] == C]
+            ax.plot([r["s"] for r in pts], [r["profit"] for r in pts], color=color, label=f"C = {C:g}")
+        ax.set_title(f"p = {p:g}")
+        ax.set_xlabel("shill bid s")
+    axes[0][0].set_ylabel("expected shill profit")
+    axes[0][0].legend(loc="lower left")
+    fig.suptitle(f"Shill profit, n = {int(rows[0]['n'])} ({label} participation)")
+    _save(fig, out_dir, f"f2_{label}")
+
+
+def f4_revenue_and_joiners(rows, out_dir, label, p=0.1):
+    fig, (rev_ax, join_ax) = plt.subplots(1, 2, figsize=(7, 3))
+    for color, n in zip(SERIES, sorted({int(r["n"]) for r in rows})):
+        pts = sorted((r for r in rows if r["n"] == n and abs(r["p"] - p) < 1e-9), key=lambda r: r["C"])
+        Cs = [r["C"] for r in pts]
+        rev_ax.plot(Cs, [r["revenue"] for r in pts], color=color, label=f"n = {n}")
+        join_ax.plot(Cs, [r["mean_joiners"] for r in pts], color=color, label=f"n = {n}")
+    rev_ax.set(xlabel="deposit C", ylabel="expected revenue")
+    join_ax.set(xlabel="deposit C", ylabel="expected joiners")
+    rev_ax.legend()
+    fig.suptitle(f"Revenue and participation at p = {p:g} ({label} participation)")
+    fig.tight_layout()
+    _save(fig, out_dir, f"f4_{label}")
+
+
+def make_figures(results_dir, out_dir, label):
+    results_dir, out_dir = Path(results_dir), Path(out_dir)
+    rows = _read(results_dir / "phase1.csv")
+    f1_safe_window(rows, out_dir, label)
+    f2_shill_curves(_read(results_dir / "f2_curves.csv"), out_dir, label)
+    f4_revenue_and_joiners(rows, out_dir, label)
+
+
+if __name__ == "__main__":
+    for timing in ("interim", "ex_ante"):
+        make_figures(f"results/{timing}", "figures", timing)
