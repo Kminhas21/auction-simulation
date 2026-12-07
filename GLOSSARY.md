@@ -111,6 +111,7 @@ The largest deposit at which honest participation stays high enough (revenue wit
 
 **Safe window**:
 The deposits between the deterrence threshold and the participation ceiling.
+_Avoid_: safe range (the proposal's wording)
 
 **Breaking point (p_max)**:
 The smallest failure rate at which the safe window is empty.
