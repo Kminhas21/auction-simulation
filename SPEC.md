@@ -77,7 +77,7 @@ u(v) depends on how many rivals join, which depends on everyone's u(v). Solve fo
 
 For a fixed participation profile, C* = smallest C such that max_s profit(s, C) ≤ 0, over an s-grid (step 0.005). Because participation depends on C, evaluate **per grid cell (p, C)**:
 
-- `deterred(p, C)` = [for every s, profit(s, C | participation at (p, C)) ≤ 3 s.e.] — no shill earns a profit statistically above zero. A strict "≤ 0" never deters in simulation: at C ≥ 0.5 the true best profit sits just below 0 (≈ −3e-5) while noise is ≈ 1e-4. The bar is 3 s.e., not 2, because ~200 shill bids are tested per cell: at 2 s.e. a shill tied with the reserve (s = 0.505, true profit ≈ 0) passed by luck in the final run and cut ex-ante n = 3 p_max from 0.13 to 0.02 (ADR-0003). Cost: C* is biased down by one to two grid steps (n = 1 measures 0.46 vs exact 0.5 at 100k trials; n = 2, 3, 5 measure 0.46–0.48). Report this in the paper/report.
+- `deterred(p, C)` = [for every s, profit(s, C | participation at (p, C)) ≤ 10⁻¹² (rounding slack)], with profit(s) computed **exactly** (ADR-0004, `dra_sim/exact.py`): with G(x) = 1 − (1 − p)(1 − max(x, v̂)) the chance one bidder's revealed bid is at most x, profit(s) = A(s) − B(s), gain A = n(1 − G(s))∫ᵣˢG(t)ⁿ⁻¹dt, loss B = min(C, r)(G(s)ⁿ − G(r)ⁿ) + ∫ᵣ^min(C,s)[G(s)ⁿ + (n − 1)G(u)ⁿ − nG(s)G(u)ⁿ⁻¹]du, and 0 for s ≤ r. The s grid is refined around its best point. Revenue is exact too (r(1 − G(r)ⁿ) + E[(b₂ − r)⁺]). There is no seed and no standard error in Phase 1, so `revenue_se` is written as 0. History: Monte Carlo with a 2 s.e., then 3 s.e., bar biased C* low and failed at large n (ADR-0003, superseded); the Monte Carlo engine stays for Phase 2 and as a check in the tests.
 - C*(p) = smallest grid C with deterred = True.
 
 ### 2.6 Participation criterion C_max(p)
@@ -130,7 +130,7 @@ Stack: Python 3.11+ managed with `uv` (`pyproject.toml`), NumPy (shill profit as
 
 ### Bidder-count sweep (PRE-APPROVED if pilot estimate < 30 min total)
 
-Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)? Breaking points per n go to `results/<timing>/p_max.csv`. **Limitation:** for n ≥ 20 the Monte Carlo deterrence test is unreliable. Once C ≥ s, a shill just above the reserve only loses when the top bid lands in [r, s), about twice per 100k auctions at n = 20. A sample with no such loss looks profitable with a tiny s.e., so n = 20 at p = 0, C = 1 fails on 4 of 12 seeds (n = 50: 3 of 12), although theory says the shill loses (it acts like a higher reserve, and r = 0.5 is optimal). Report large-n p_max as unreliable; exact formulas are a separate ticket.
+Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is under 30 minutes total; otherwise stop and ask. Question it answers: does the window widen or shrink as n grows (smaller b1–b2 gap lowers C*, but lower u(v) lowers C_max)? Breaking points per n go to `results/<timing>/p_max.csv`. Large n is exact like every other cell (#10); under Monte Carlo it was unreliable, because the shill's loss at n ≥ 20 is a rare event (ADR-0003).
 
 ### Phase 2 — auctioneer-controlled delays (COMMITTED, after Phase 1)
 

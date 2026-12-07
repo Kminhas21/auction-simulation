@@ -1,6 +1,6 @@
 # auction-simulation
 
-Monte Carlo study of the Deferred Revelation Auction (Ferreira & Weinberg, EC 2020) when honest bidders' reveals can fail with probability p. It finds the safe deposit window: deposits large enough to deter the auctioneer's shill bid but small enough that honest bidders still join, and the failure rate p_max at which that window closes. See `SPEC.md` for the model and `GLOSSARY.md` for terms.
+Study of the Deferred Revelation Auction (Ferreira & Weinberg, EC 2020) when honest bidders' reveals can fail with probability p. It finds the safe deposit window: deposits large enough to deter the auctioneer's shill bid but small enough that honest bidders still join, and the failure rate p_max at which that window closes. Phase 1 (the window) uses exact formulas; Phase 2 (censorship) uses Monte Carlo. See `SPEC.md` for the model and `GLOSSARY.md` for terms.
 
 ## Run
 

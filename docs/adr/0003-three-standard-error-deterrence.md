@@ -1,5 +1,7 @@
 # Count a shill as profitable only above 3 standard errors
 
+**Status: superseded by ADR-0004 (exact deterrence).** Kept as history.
+
 Deterrence is a Monte Carlo test: a cell is deterred when no shill bid s earns a profit statistically above zero. Near the reserve the true profit is almost exactly zero (r = 0.5 is the revenue-best reserve for U[0,1], so a shill at s = 0.505 is first-order neutral), and each cell tests about 200 shill bids. At 2 standard errors one of them crosses the bar by luck now and then: in the final 100k run, ex-ante n = 3 at p = 0.05 failed at 2.01 s.e. (11 of 12 other seeds pass), which cut its p_max from 0.13 to 0.02. Because p_max is the *first* p with an empty window, one false alarm anywhere ends the sweep early. We therefore use 3 standard errors (`Config.deter_z`).
 
 ## Considered options
