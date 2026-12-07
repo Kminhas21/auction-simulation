@@ -19,6 +19,11 @@ piecewise linear, so every integral of G^k has a closed form (_int_pow).
 """
 
 import numpy as np
+from scipy.optimize import minimize_scalar
+
+from dra_sim.shill import S_GRID, ShillResult
+
+TOL = 1e-12  # floating-point slack: a shill earning less than this earns nothing
 
 
 def _G(x, p, c):
@@ -59,3 +64,19 @@ def exact_revenue(n, p, cutoff, r):
     Gr = _G(r, p, cutoff)
     tail = (1 - r) - n * _int_pow(n - 1, r, 1.0, p, cutoff) + (n - 1) * _int_pow(n, r, 1.0, p, cutoff)
     return float(r * (1 - Gr**n) + tail)
+
+
+def exact_shill_check(n, p, C, config, cutoff):
+    """The cell's shill check with exact profits, same shape as shill.shill_check
+    (se is 0: nothing is sampled). Deterred iff no shill bid earns more than
+    rounding error. The 0.005 grid is refined around its best point, so a narrow
+    profitable spike between two grid bids is not missed."""
+    profit = exact_profit(S_GRID, n, p, C, cutoff, config.r)
+    best = int(np.argmax(profit))
+    best_s, max_profit = float(S_GRID[best]), float(profit[best])
+    lo, hi = max(S_GRID[0], best_s - 0.005), min(S_GRID[-1], best_s + 0.005)
+    refined = minimize_scalar(lambda x: -exact_profit(x, n, p, C, cutoff, config.r), bounds=(lo, hi),
+                              method="bounded", options={"xatol": 1e-9})
+    if -refined.fun > max_profit:
+        best_s, max_profit = float(refined.x), float(-refined.fun)
+    return ShillResult(profit, np.zeros_like(profit), best_s, max_profit, max_profit <= TOL)

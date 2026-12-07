@@ -23,6 +23,7 @@ from dra_sim.cell import draw
 
 S_GRID = np.round(np.arange(0, 1.0 + 1e-9, 0.005), 6)  # shill bids tried (SPEC §3)
 CHUNK = 10_000  # auctions processed at once in shill_check (memory bound)
+MC_Z = 3.0  # Monte Carlo check only: profitable iff above 3 s.e. (ADR-0003); Phase 1 uses exact.py
 
 
 class ShillResult(NamedTuple):
@@ -79,7 +80,7 @@ def shill_check(n, p, C, config, cutoff=None):
 
     Profit at s = mean(payoff with shill at s - honest payoff), same auctions
     for every s. The cell is deterred when no s earns a profit that is
-    statistically above zero (profit <= config.deter_z = 3 standard errors):
+    statistically above zero (profit <= MC_Z = 3 standard errors):
     Monte Carlo noise alone must not count as a profitable shill. 3, not 2,
     because ~200 shill bids are tested per cell (ADR-0003).
     """
@@ -101,4 +102,4 @@ def shill_check(n, p, C, config, cutoff=None):
     profit = total / T
     se = np.sqrt(np.maximum(total_sq - T * profit**2, 0) / (T - 1) / T)
     best = int(np.argmax(profit))
-    return ShillResult(profit, se, S_GRID[best], profit[best], bool(np.all(profit <= config.deter_z * se)))
+    return ShillResult(profit, se, S_GRID[best], profit[best], bool(np.all(profit <= MC_Z * se)))

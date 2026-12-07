@@ -64,3 +64,28 @@ def test_revenue_matches_monte_carlo(n, p, cutoff):
 def test_revenue_ignores_bidders_below_the_reserve():
     # the C = 0 benchmark lets everyone join; bidders below r can never win anyway
     assert exact_revenue(3, 0.1, 0.0, R) == pytest.approx(exact_revenue(3, 0.1, R, R), abs=1e-12)
+
+
+# Seam C: the grid cell uses the exact check (#10)
+from dra_sim.sweeps import run_cell  # noqa: E402
+
+
+def test_one_bidder_is_deterred_exactly_from_the_reserve():
+    # (s - r)(1 - s - min(C, r)) <= 0 for every s iff C >= r: no grid-step bias left
+    config = Config(trials=2_000)
+    assert not run_cell(1, 0.0, 0.48, config)["deterred"]
+    assert run_cell(1, 0.0, 0.5, config)["deterred"]
+
+
+def test_the_cell_no_longer_depends_on_the_seed():
+    a = run_cell(3, 0.05, 0.6, Config(trials=2_000, seed=1))
+    b = run_cell(3, 0.05, 0.6, Config(trials=2_000, seed=2026))
+    a.pop("runtime_s"), b.pop("runtime_s")
+    assert a == b
+
+
+def test_twenty_bidders_with_a_full_deposit_are_deterred():
+    # Monte Carlo called this cell profitable on 4 of 12 seeds (rare-event noise);
+    # a shill with C >= s acts like a higher reserve, which only loses at r = 0.5
+    row = run_cell(20, 0.0, 1.0, Config(trials=2_000))
+    assert row["deterred"] and row["max_shill_profit"] <= 1e-12

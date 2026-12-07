@@ -19,7 +19,7 @@ from typing import NamedTuple
 from scipy.integrate import quad
 from scipy.optimize import brentq
 
-from dra_sim.cell import simulate_revenue
+from dra_sim.exact import exact_revenue
 
 
 class Participation(NamedTuple):
@@ -119,10 +119,10 @@ def participation(n, p, C, config):
     asks that only bidders below r + delta drop out.
     """
     cutoff = solve_cutoff(n, p, C, config)
-    rev, se = simulate_revenue(n, p, config, cutoff)
+    rev, se = exact_revenue(n, p, cutoff, config.r), 0.0  # exact (#10): nothing sampled
     if config.participation_rule == "cutoff":
         ok = cutoff <= config.r + config.delta
     else:
-        benchmark, _ = simulate_revenue(n, p, config)
+        benchmark = exact_revenue(n, p, 0.0, config.r)
         ok = rev >= (1 - config.eps) * benchmark
     return Participation(cutoff, n * (1 - cutoff), rev, se, bool(ok))

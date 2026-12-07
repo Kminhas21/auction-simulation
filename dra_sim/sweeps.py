@@ -13,6 +13,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
+from dra_sim.exact import exact_shill_check
 from dra_sim.participation import participation
 from dra_sim.shill import S_GRID, shill_check
 
@@ -21,7 +22,7 @@ def run_cell(n, p, C, config):
     """One CSV row for one grid cell."""
     start = time.perf_counter()
     joiners = participation(n, p, C, config)
-    shill = shill_check(n, p, C, config, cutoff=joiners.cutoff)
+    shill = exact_shill_check(n, p, C, config, cutoff=joiners.cutoff)
     return {
         "n": n,
         "p": p,
