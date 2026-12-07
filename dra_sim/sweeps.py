@@ -15,7 +15,7 @@ from pathlib import Path
 
 from dra_sim.exact import exact_shill_check
 from dra_sim.participation import participation
-from dra_sim.shill import S_GRID, shill_check
+from dra_sim.shill import S_GRID
 
 
 def run_cell(n, p, C, config):
@@ -121,7 +121,7 @@ def shill_curves(config, n, out_dir="results"):
     rows = []
     for p, C in F2_CASES:
         cutoff = participation(n, p, C, config).cutoff
-        result = shill_check(n, p, C, config, cutoff=cutoff)
+        result = exact_shill_check(n, p, C, config, cutoff=cutoff)  # exact curve, se = 0 (#10)
         rows += [{"n": n, "p": p, "C": C, "s": float(s), "profit": float(pr), "se": float(se)}
                  for s, pr, se in zip(S_GRID, result.profit, result.se)]
     _write(Path(out_dir) / "f2_curves.csv", rows)

@@ -89,3 +89,15 @@ def test_twenty_bidders_with_a_full_deposit_are_deterred():
     # a shill with C >= s acts like a higher reserve, which only loses at r = 0.5
     row = run_cell(20, 0.0, 1.0, Config(trials=2_000))
     assert row["deterred"] and row["max_shill_profit"] <= 1e-12
+
+
+def test_f2_curves_are_the_exact_profit(tmp_path):
+    from dra_sim.participation import participation
+    from dra_sim.sweeps import F2_CASES, shill_curves
+    config = Config(trials=2_000)
+    rows = shill_curves(config, n=2, out_dir=tmp_path)
+    p, C = F2_CASES[0]
+    cutoff = participation(2, p, C, config).cutoff
+    first = [r for r in rows if r["p"] == p and r["C"] == C]
+    assert [r["profit"] for r in first] == pytest.approx(list(exact_profit(S_GRID, 2, p, C, cutoff, R)), abs=1e-14)
+    assert all(r["se"] == 0.0 for r in first)
