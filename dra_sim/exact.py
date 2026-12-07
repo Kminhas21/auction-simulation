@@ -71,10 +71,16 @@ def exact_shill_check(n, p, C, config, cutoff):
     (se is 0: nothing is sampled). Deterred iff no shill bid earns more than
     rounding error. The 0.005 grid is refined around its best point, so a narrow
     profitable spike between two grid bids is not missed."""
+    if config.forfeit_to != "burn":
+        raise ValueError("exact deterrence covers burned forfeits only; Phase 2 uses Monte Carlo")
     profit = exact_profit(S_GRID, n, p, C, cutoff, config.r)
     best = int(np.argmax(profit))
     best_s, max_profit = float(S_GRID[best]), float(profit[best])
-    lo, hi = max(S_GRID[0], best_s - 0.005), min(S_GRID[-1], best_s + 0.005)
+    # refine around the best bid ABOVE the reserve (bids at or below r earn exactly 0,
+    # so when nothing on the grid pays, argmax would otherwise point at s = 0)
+    above = np.flatnonzero(S_GRID > config.r)
+    centre = float(S_GRID[above[np.argmax(profit[above])]])
+    lo, hi = max(config.r, centre - 0.005), min(S_GRID[-1], centre + 0.005)
     refined = minimize_scalar(lambda x: -exact_profit(x, n, p, C, cutoff, config.r), bounds=(lo, hi),
                               method="bounded", options={"xatol": 1e-9})
     if -refined.fun > max_profit:

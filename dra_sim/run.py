@@ -67,7 +67,7 @@ def run_phase1(args):
         start = time.perf_counter()
         rows = sweep(config, n_values, out_dir=out_dir)
         shill_curves(config, n=2, out_dir=out_dir)
-        print(f"[{timing}] {len(rows)} cells, {config.trials} trials, "
+        print(f"[{timing}] {len(rows)} cells (exact), "
               f"{time.perf_counter() - start:.0f} s")
         windows, p_max = summarize(rows)
         for n in n_values:

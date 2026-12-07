@@ -157,7 +157,7 @@ Repeat Figure 1 for n ∈ {10, 20, 50}. Run automatically if the §6 estimate is
 
 ## 5. Outputs
 
-All results → `results/<timing>/` with one folder per participation timing (`interim`, `ex_ante`; §2.6b): `phase1.csv` (one row per cell: n, p, C, v̂, mean joiners, revenue, revenue s.e., best s, max shill profit, deterred, participation_ok; identical for the same seed), `timing.csv` (n, p, C, runtime_s; varies run to run, so kept apart), `f2_curves.csv` (n, p, C, s, profit, s.e. for F2), `deadline.csv` (the phase1 columns plus T, one row per (T, n, C), p = p(T), lock-up cost in the join rule) and `deadline_cost.csv` (T, p, K(T)/C for F3). Figures → `figures/*.pdf` + `.png`, generated only from the CSVs (no re-simulation in plotting code).
+All results → `results/<timing>/` with one folder per participation timing (`interim`, `ex_ante`; §2.6b): `phase1.csv` (one row per cell: n, p, C, v̂, mean joiners, revenue, revenue s.e. (0: exact), best s, max shill profit, deterred, participation_ok; exact, so identical every run), `timing.csv` (n, p, C, runtime_s; varies run to run, so kept apart), `f2_curves.csv` (n, p, C, s, profit, s.e. for F2), `deadline.csv` (the phase1 columns plus T, one row per (T, n, C), p = p(T), lock-up cost in the join rule) and `deadline_cost.csv` (T, p, K(T)/C for F3). Figures → `figures/*.pdf` + `.png`, generated only from the CSVs (no re-simulation in plotting code).
 
 | # | Figure | Phase |
 |---|---|---|
@@ -185,7 +185,7 @@ All results → `results/<timing>/` with one folder per participation timing (`i
    E[rev] = 2n(1 − r^(n+1))/(n + 1) − (1 − r^n). n = 2, r = 0.5 → 5/12 ≈ 0.4167. Simulation within ±0.005 at 100k trials.
 2. **Single bidder C\*.** n = 1, p = 0, r = 0.5: shill profit = (s − 0.5)(1 − s − min(C, 0.5)) for s > 0.5 ⇒ C* = 0.5 exactly. Simulated C* within one grid step.
 3. **p = 0 participation.** Cutoff v̂ = r for every C (no deposit is ever lost).
-4. **Monotonicity.** Revenue and mean joiners non-increasing in C at fixed p > 0 (allow MC noise ≤ 2 s.e.).
+4. **Monotonicity.** Revenue and mean joiners non-increasing in C at fixed p > 0 (exact, so no noise allowance).
 5. **Deadline.** Numeric argmin of K(T) matches ln(λ/ρ)/λ within grid step.
 6. **Determinism.** Same seed ⇒ identical CSV output.
 7. **Burn rule.** Auctioneer payoff never includes forfeited deposits in Phase 1.

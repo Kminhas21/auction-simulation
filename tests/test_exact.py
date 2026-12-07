@@ -8,6 +8,7 @@ from dra_sim.cell import simulate_revenue
 from dra_sim.config import Config
 from dra_sim.exact import exact_profit, exact_revenue
 from dra_sim.shill import S_GRID, shill_check
+from dra_sim.sweeps import run_cell
 
 R = 0.5
 
@@ -67,7 +68,6 @@ def test_revenue_ignores_bidders_below_the_reserve():
 
 
 # Seam C: the grid cell uses the exact check (#10)
-from dra_sim.sweeps import run_cell  # noqa: E402
 
 
 def test_one_bidder_is_deterred_exactly_from_the_reserve():
@@ -101,3 +101,19 @@ def test_f2_curves_are_the_exact_profit(tmp_path):
     first = [r for r in rows if r["p"] == p and r["C"] == C]
     assert [r["profit"] for r in first] == pytest.approx(list(exact_profit(S_GRID, 2, p, C, cutoff, R)), abs=1e-14)
     assert all(r["se"] == 0.0 for r in first)
+
+
+def test_refinement_finds_the_free_reserve_kink_between_grid_bids():
+    # interim cutoff 0.6123 is off the 0.005 grid; profit peaks exactly at the cutoff
+    from dra_sim.exact import exact_shill_check
+    n, p, c = 3, 0.1, 0.6123
+    q = (1 - p) * (1 - c)
+    result = exact_shill_check(n, p, 0.8, Config(), cutoff=c)
+    assert result.max_profit == pytest.approx((c - R) * n * q * (1 - q) ** (n - 1), abs=1e-8)
+
+
+def test_exact_check_refuses_other_forfeit_rules():
+    from dataclasses import replace
+    from dra_sim.exact import exact_shill_check
+    with pytest.raises(ValueError):
+        exact_shill_check(2, 0.1, 0.5, replace(Config(), forfeit_to="winner"), cutoff=0.0)
